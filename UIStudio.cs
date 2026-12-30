@@ -1,0 +1,281 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace Scribe;
+
+public partial class MainWindow
+{
+    sealed class ViewPrefs
+    {
+        public string Theme { get; set; } = "System";
+        public bool GlobalKeys
+        {
+            get; set;
+        }
+        public bool Pin { get; set; } = true;
+        public double Alpha { get; set; } = .9;
+        public double Size { get; set; } = 25;
+    }
+    ViewPrefs viewPrefs = new();
+    CaptionSurface? captions;
+    bool compactMode;
+    HwndSource? studioSource;
+    readonly List<int> studioKeys = new();
+    const string StyleKey = @"Software\Scribe\Studio";
+    static readonly string[] StudioColors = { "Paper", "Ink", "Muted", "Edge", "Hover", "Selection", "Link", "HighlightBrush", "StarBrush", "Accent" };
+
+    void StudioInit()
+    {
+        // Keep appearance separate from the session store. Tests use a temporary store.
+        if (root != Library.Root)
+            return;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(StyleKey);
+            if (key?.GetValue("View") is string json)
+                viewPrefs = JsonSerializer.Deserialize<ViewPrefs>(json) ?? new();
+        }
+        catch (Exception) { viewPrefs = new(); }
+        if (viewPrefs.Theme is not ("Dark" or "Light" or "System"))
+            viewPrefs.Theme = "System";
+        viewPrefs.Alpha = Math.Clamp(viewPrefs.Alpha, .15, 1);
+        viewPrefs.Size = Math.Clamp(viewPrefs.Size, 16, 48);
+        SourceInitialized += (_, _) =>
+        {
+            studioSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            studioSource?.AddHook(StudioMessage);
+            ApplyStudioTheme();
+            RegisterStudioKeys();
+        };
+        Closed += (_, _) =>
+        {
+            ReleaseStudioKeys();
+            if (studioSource is { IsDisposed: false })
+                studioSource.RemoveHook(StudioMessage);
+            captions?.Close();
+            SaveViewPrefs();
+        };
+        ApplyStudioTheme();
+    }
+    void SaveViewPrefs()
+    {
+        if (root != Library.Root)
+            return;
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(StyleKey);
+            key.SetValue("View", JsonSerializer.Serialize(viewPrefs));
+        }
+        catch (Exception) { Status.Text = "Couldn't save view preferences."; }
+    }
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    void ApplyStudioTheme()
+    {
+        bool dark = viewPrefs.Theme == "Dark";
+        if (viewPrefs.Theme == "System")
+        {
+            try
+            {
+                dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int n && n == 0;
+            }
+            catch (Exception) { dark = false; }
+        }
+        var colors = dark
+           ? new[] { "#17191F", "#F3F4F8", "#B4BACE", "#393E4E", "#242936", "#293D5E", "#A6C7FF", "#594721", "#FFD787", "#285FC6" }
+           : new[] { "#FFFFFF", "#20232F", "#525F74", "#E2E4ED", "#F3F5FB", "#E5EDFF", "#2057C9", "#FFF2BD", "#875600", "#2057C9" };
+        for (int i = 0; i < colors.Length; i++)
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+            brush.Freeze();
+            Resources[StudioColors[i]] = brush;
+        }
+        if (!Busy)
+            Record.Background = (Brush)Resources["Accent"];
+        if (studioSource != null)
+        {
+            int mode = dark ? 1 : 0;
+            DwmSetWindowAttribute(studioSource.Handle, 20, ref mode, sizeof(int));
+        }
+    }
+    internal void ThemeDialog(Window dialog)
+    {
+        foreach (var key in StudioColors)
+            dialog.Resources[key] = Resources[key];
+        dialog.Background = (Brush)Resources["Paper"];
+        dialog.Foreground = (Brush)Resources["Ink"];
+        foreach (var t in new[] { typeof(Button), typeof(CheckBox), typeof(TextBox), typeof(ComboBox), typeof(ComboBoxItem) })
+            if (Resources[t] is Style style && !dialog.Resources.Contains(t))
+                dialog.Resources[t] = style;
+    }
+    void StudioViewClick(object sender, RoutedEventArgs e)
+    {
+        var panel = new StackPanel { Width = 250 };
+        var pop = new Popup
+        {
+            PlacementTarget = StudioView,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            VerticalOffset = 4,
+            PopupAnimation = SystemParameters.ClientAreaAnimation ? PopupAnimation.Fade : PopupAnimation.None,
+            Child = new Border
+            {
+                Background = (Brush)Resources["Paper"],
+                BorderBrush = (Brush)Resources["Edge"],
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12),
+                Child = panel
+            }
+        };
+        void Command(string text, Action action)
+        {
+            var btn = new Button { Content = text, Style = (Style)Resources["Quiet"], Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left };
+            btn.Click += (_, _) => { pop.IsOpen = false; action(); };
+            panel.Children.Add(btn);
+        }
+        panel.Resources = Resources;
+        Command("Compact recorder", () => ShowCaptions(true));
+        Command(Topmost ? "Unpin main window" : "Keep main window on top", () => Topmost = !Topmost);
+        Command(shelfHidden ? "Show library" : "Hide library", () => ToggleShelf(ShelfButton, new RoutedEventArgs()));
+        panel.Children.Add(new Separator { Margin = new Thickness(0, 6, 0, 6) });
+        panel.Children.Add(new TextBlock { Text = "Appearance", Style = (Style)Resources["Label"], Margin = new Thickness(5, 0, 0, 4) });
+        var themes = new ComboBox { ItemsSource = new[] { "System", "Light", "Dark" }, SelectedItem = viewPrefs.Theme };
+        themes.SelectionChanged += (_, _) =>
+        {
+            if (themes.SelectedItem is string name)
+            {
+                pop.IsOpen = false;
+                viewPrefs.Theme = name;
+                ApplyStudioTheme();
+                SaveViewPrefs();
+            }
+        };
+        panel.Children.Add(themes);
+        var global = new CheckBox { Content = "Global shortcuts", IsChecked = viewPrefs.GlobalKeys, Foreground = (Brush)Resources["Ink"], Margin = new Thickness(4, 16, 4, 6) };
+        global.Click += (_, _) => { viewPrefs.GlobalKeys = global.IsChecked == true; RegisterStudioKeys(); global.IsChecked = viewPrefs.GlobalKeys; SaveViewPrefs(); };
+        panel.Children.Add(global);
+        panel.Children.Add(new TextBlock { Text = "Ctrl+Alt+Shift with R to record or stop,\nP to pause, C to toggle captions.", Foreground = (Brush)Resources["Muted"], FontSize = 12, Margin = new Thickness(4, 0, 0, 4) });
+        panel.PreviewKeyDown += (_, a) => { if (a.Key == Key.Escape) { pop.IsOpen = false; StudioView.Focus(); } };
+        pop.Closed += (_, _) => panel.Resources = new ResourceDictionary();
+        pop.IsOpen = true;
+        if (panel.Children[0] is Button first)
+            first.Focus();
+    }
+    [DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint virtualKey);
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+    void ReleaseStudioKeys()
+    {
+        if (studioSource is { IsDisposed: false })
+        foreach (int id in studioKeys)
+            UnregisterHotKey(studioSource.Handle, id);
+        studioKeys.Clear();
+    }
+    void RegisterStudioKeys()
+    {
+        ReleaseStudioKeys();
+        if (!viewPrefs.GlobalKeys || studioSource == null)
+            return;
+        foreach (int id in new[] { 82, 80, 67 })
+        {
+            if (!RegisterHotKey(studioSource.Handle, id, 0x4007, (uint)id))
+            {
+                ReleaseStudioKeys();
+                viewPrefs.GlobalKeys = false;
+                Status.Text = "Shortcut already in use. Global shortcuts are off.";
+                return;
+            }
+            studioKeys.Add(id);
+        }
+    }
+    IntPtr StudioMessage(IntPtr hwnd, int message, IntPtr key, IntPtr data, ref bool handled)
+    {
+        if (message == 0x001A && viewPrefs.Theme == "System")
+            _ = Dispatcher.InvokeAsync(ApplyStudioTheme);
+        if (message != 0x0312 || !studioKeys.Contains((int)key))
+            return IntPtr.Zero;
+        handled = true;
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (closed || !IsEnabled || OwnedWindows.Cast<Window>().Any(w => w.IsVisible))
+                return;
+            if (key.ToInt32() == 82)
+                StudioRecord();
+            else if (key.ToInt32() == 80)
+                PauseClick(Pause, new RoutedEventArgs());
+            else
+                CaptionsClick(CaptionsToggle, new RoutedEventArgs());
+        });
+        return IntPtr.Zero;
+    }
+    void StudioRecord()
+    {
+        if (job?.Stopped == true || setup != null)
+            return;
+        if (!Busy && Saved)
+        {
+            NewClick(New, new RoutedEventArgs());
+            if (Saved)
+                return;
+        }
+        if (job == null && !Engine.Ready)
+        {
+            RestoreStudio();
+            Warn("Reinstall Scribe to restore transcription.");
+            return;
+        }
+        RecordClick(Record, new RoutedEventArgs());
+    }
+    void RestoreStudio()
+    {
+        compactMode = false;
+        if (closed)
+            return;
+        if (!IsVisible)
+            Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+    void CaptionsClick(object sender, RoutedEventArgs e)
+    {
+        if (captions != null)
+            captions.Close();
+        else
+            ShowCaptions(false);
+    }
+    void ShowCaptions(bool compact)
+    {
+        if (captions == null)
+        {
+            var overlay = new CaptionSurface(this);
+            captions = overlay;
+            overlay.Closed += (_, _) =>
+            {
+                captions = null;
+                if (compactMode)
+                    RestoreStudio();
+                CaptionsToggle.ToolTip = "Floating captions";
+                SaveViewPrefs();
+            };
+            overlay.Show();
+            CaptionsToggle.ToolTip = "Close captions";
+        }
+        captions?.Update();
+        if (compact)
+        {
+            compactMode = true;
+            Hide();
+        }
+    }
+    void StudioTick() => captions?.Update();
+    void StudioSessionChanged() => captions?.Update();
+}

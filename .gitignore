@@ -1,0 +1,35 @@
+# Build products and verified dependency caches
+bin/
+obj/
+engine/
+dist/
+vibe-engine/
+nano-engine/
+*.nupkg
+*.onnx
+*.gguf
+*.exe
+*.dll
+*.pdb
+
+# Local sessions, recordings, IDE and signing material
+.vs/
+*.user
+.env
+.env.*
+*.key
+*.pfx
+*.pem
+*.wav
+*.mp3
+*.mp4
+*.avi
+*.srt
+*.vtt
+*.jsonl
+*.log
+*.zip
+*.bak
+session.json
+live_captions.txt
+transcript.txt
