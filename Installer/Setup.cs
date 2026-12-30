@@ -12,9 +12,9 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyInformationalVersion("1.1.0")]
 [assembly: AssemblyProduct("Scribe")]
 [assembly: AssemblyCompany("Scribe")]
 [assembly: AssemblyTitle("Scribe Setup")]
@@ -183,7 +183,7 @@ static class Setup
         using (var output = File.Create(Path.Combine(dir, "Uninstall.exe"))) source.CopyTo(output);
         if (!File.Exists(Path.Combine(dir, "Scribe.exe")) || !File.Exists(Path.Combine(dir, "Scribe.dll")))
             throw new InvalidDataException("The application package is incomplete.");
-        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.0");
+        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.1");
     }
     static void Register()
     {
@@ -239,7 +239,7 @@ static class Setup
         using (var key = Registry.CurrentUser.CreateSubKey(Key))
         {
             key.SetValue("DisplayName","Scribe");
-            key.SetValue("DisplayVersion","1.0.0");
+            key.SetValue("DisplayVersion","1.1.0");
             key.SetValue("DisplayIcon",Target);
             key.SetValue("InstallLocation",Root);
             key.SetValue("UninstallString","\"" + Path.Combine(Root,"Uninstall.exe") + "\"");
@@ -316,7 +316,7 @@ static class Setup
             var header = new Panel { Location=new Point(0,0), Size=new Size(530,90), BackColor=ink };
             header.Controls.Add(new PictureBox { Image=new Icon(form.Icon,48,48).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(25,21,48,48) });
             header.Controls.Add(new Label { Text="Scribe", Font=new Font("Segoe UI",20,FontStyle.Bold),ForeColor=Color.White,Bounds=new Rectangle(86,22,280,52) });
-            header.Controls.Add(new Label { Text="1.0   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=periwinkle,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
+            header.Controls.Add(new Label { Text="1.1   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=periwinkle,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
             var title=new Label { Text="Install Scribe for this account",Font=new Font("Segoe UI",14,FontStyle.Bold),ForeColor=ink,Bounds=new Rectangle(24,111,485,35) };
             var detail = new Label {Text="Offline transcription is included. You can start recording without an account or additional downloads.", ForeColor=Color.FromArgb(67,87,96),Font=new Font("Segoe UI",10.5f),Bounds=new Rectangle(25,153,480,64)};
             var path = new Label { Text=Root, AutoEllipsis=true, ForeColor=ink,Font=new Font("Segoe UI",9),Bounds=new Rectangle(26,221,480,29) };

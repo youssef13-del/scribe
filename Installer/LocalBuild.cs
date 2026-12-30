@@ -4,8 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: AssemblyProduct("Scribe")]
 [assembly: AssemblyTitle("Scribe local installer builder")]
 
@@ -17,10 +17,10 @@ class LocalBuild
         try
         {
             var assembly=Assembly.GetExecutingAssembly();
-            string workspace=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ScribeBuild","1.0");
+            string workspace=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ScribeBuild","1.1");
             if(check) workspace=Path.Combine(Path.GetDirectoryName(assembly.Location),"..","obj","builder-test-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(workspace);
-            Console.WriteLine("Scribe 1.0  |  Local installer builder");
+            Console.WriteLine("Scribe 1.1  |  Local installer builder");
             Console.WriteLine("Preparing source in "+workspace);
             using(var resource=assembly.GetManifestResourceStream("source"))
             using(var zip=new ZipArchive(resource,ZipArchiveMode.Read))
@@ -56,7 +56,7 @@ class LocalBuild
                 p.WaitForExit();
                 if(p.ExitCode!=0) throw new Exception("Build incomplete. Review the message above and rerun to retry.");
             }
-            string name="Scribe-1.0-Offline-Setup.exe";
+            string name="Scribe-1.1-Offline-Setup.exe";
             string setup=Path.Combine(workspace,"dist",name);
             if(!File.Exists(setup)) throw new Exception("No verified setup found.");
             Console.WriteLine("Installer ready at "+setup);
