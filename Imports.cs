@@ -48,8 +48,10 @@ public partial class MainWindow
         }
         if (!Confirm($"Import {files.Length} files as separate sessions? Stopping cancels the remaining queue."))
             return;
+        string prefix = Saved ? "" : TitleBox.Text.Trim();
         batchCount = files.Length;
         haltQueue = false;
+        int unfinishedTranslations = 0;
         try
         {
             foreach (var file in files)
@@ -58,12 +60,14 @@ public partial class MainWindow
                     break;
                 batchIndex++;
                 LoadSession(new Session());
+                if (prefix.Length != 0) TitleBox.Text = $"{prefix[..Math.Min(92, prefix.Length)]} {batchIndex:D2}";
                 await Start(file);
+                if (current.Translate && current.Translations.Count < current.Lines.Count) unfinishedTranslations++;
                 if (!current.Complete)
                     break;
             }
             if (!closed && current.Complete)
-                Status.Text = $"Imported {batchIndex} files.";
+                Status.Text = unfinishedTranslations == 0 ? $"Imported {batchIndex} files." : $"Imported {batchIndex} files. {unfinishedTranslations} sessions have unfinished translations. Open them to retry.";
         }
         finally { batchIndex = batchCount = 0; }
     }

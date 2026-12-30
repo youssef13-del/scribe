@@ -33,3 +33,5 @@ nano-engine/
 session.json
 live_captions.txt
 transcript.txt
+translator-engine/
+*_wpftmp.csproj

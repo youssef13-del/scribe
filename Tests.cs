@@ -21,6 +21,7 @@ internal static class Tests
             var root = Path.Combine(dest, Guid.NewGuid().ToString("N"));
             PipelineChecks.Run(Check);
             StorageChecks.Run(root, Check);
+            LibraryTrash.Check(root,Check);
             var stressRoot = root + "-stress";
             var stress = new Session { Folder = Path.Combine(stressRoot, Guid.NewGuid().ToString("N")) };
             Library.Save(stress);
@@ -44,6 +45,24 @@ internal static class Tests
                 for (int i = 0; i < 2; i++)
                     live.RecognizeAsync(probe, i == 0 ? default : new SpeechContext("Scribe", "Scribe", 0), false, default).GetAwaiter().GetResult();
                 Check(true, "local model inference");
+                using (var forced = new Engine.Live { Language = "fr" })
+                {
+                    forced.RecognizeAsync(probe,default,false,default).GetAwaiter().GetResult();
+                    Check(forced.Language == "fr","manual language prompt reaches worker");
+                }
+                using (var translator = new TranslationWorker("en"))
+                {
+                    string result = translator.ConvertAsync("Bonjour, où est la gare ?",default).GetAwaiter().GetResult();
+                    Check(result.Contains("station",StringComparison.OrdinalIgnoreCase),"offline translation worker French to English");
+                    var arabic = translator.ConvertAsync("\u0623\u064a\u0646 \u0645\u062d\u0637\u0629 \u0627\u0644\u0642\u0637\u0627\u0631\u061f",default).GetAwaiter().GetResult();
+                    Check(arabic.Contains("station",StringComparison.OrdinalIgnoreCase) || arabic.Contains("train",StringComparison.OrdinalIgnoreCase),"offline Arabic to English");
+                    Check(translator.ConvertAsync("2026 - 42%",default).GetAwaiter().GetResult()=="2026 - 42%","translation preserves standalone numbers and punctuation");
+                }
+                using (var translator = new TranslationWorker("ar"))
+                {
+                    var result = translator.ConvertAsync("Where is the nearest train station?",default).GetAwaiter().GetResult();
+                    Check(result.EnumerateRunes().Any(r => r.Value is >= 0x0600 and <= 0x06FF),"offline English to Arabic");
+                }
                 var sample = Path.Combine(dest, "test-speech.wav");
                 if (File.Exists(sample))
                 {
@@ -384,6 +403,88 @@ internal static class Tests
             Check(win.FileAction.ActualWidth>100 && win.Record.ActualWidth>=140,"compact studio controls fit");
             if (Engine.Ready)
                 Check(win.FileAction.Visibility == Visibility.Visible, "direct audio and video import action");
+            win.History.IsEnabled=false;
+            Render("recording-sidebar",1004,650);
+            Check(System.Windows.Media.VisualTreeHelper.GetChild(win.History,0) is System.Windows.Controls.Border disabledRail &&
+                Equals(disabledRail.Background,win.Resources["Rail"]),"disabled history retains sidebar color");
+            win.History.IsEnabled=true;
+            var mini = new MainWindow.CaptionSurface(win);
+            mini.SetCompact();
+            Render("mini",580,245,mini);
+            Check(mini.IsMini && mini.MiniArtworkVisibility==Visibility.Visible,"mini recorder retains artwork");
+            mini.Close();
+            var gallery = win.ArtworkGallery();
+            var artList = ((System.Windows.Controls.DockPanel)gallery.Content).Children.OfType<System.Windows.Controls.ListBox>().Single();
+            Check(artList.Items.Count == 11 && ArtCatalog.Normalize("unknown") == "angel" && ArtCatalog.Normalize("cathedral") == "kitsune" && !ArtCatalog.Items.Any(x=>x.Id=="cathedral"),"gallery contains eleven artworks and migrates retired cathedral selection");
+            Render("gallery", 840, 650, gallery);
+            for (int i=0;i<ArtCatalog.Items.Length;i++)
+            {
+                artList.SelectedIndex=i;
+                Check((string)win.Resources["SelectedArtwork"] == ArtCatalog.Items[i].Id,
+                    "artwork selection "+ArtCatalog.Items[i].Id);
+            }
+            artList.SelectedIndex=1;
+            Render("moth", 1164, 761);
+            artList.SelectedIndex=4;
+            Render("kitsune",1164,761);
+            artList.SelectedIndex=5;
+            Render("rose",1164,761);
+            gallery.Close();
+            Check((string)win.Resources["SelectedArtwork"] == "angel","cancel restores artwork selection");
+            var motionArt = new AngelArt { Artwork="eye" };
+            motionArt.Pose(4.625,0);
+            Check(motionArt.BlinkIndex==6,"eye closes on blink");
+            motionArt.Pose(5.05,0);
+            Check(motionArt.BlinkIndex==0,"eye opens after blink");
+            motionArt.Artwork="moth";motionArt.Pose(.5,0);
+            Check(motionArt.WingFold<.98 && Math.Abs(motionArt.LeftAngle)>1,"moth wing flapping and fold");
+            motionArt.Artwork="koi";motionArt.Pose(3,0);
+            Check(motionArt.SwimAngle>5,"koi swim around center");
+            motionArt.Artwork="jelly";motionArt.Pose(.7,0);
+            Check(motionArt.BellScale<.98,"jellyfish bell contraction");
+            motionArt.Artwork="rose";motionArt.Pose(.9,0);
+            Check(Math.Abs(motionArt.SwimAngle)>1,"rose sways");
+            motionArt.Motion=new AngelMotion(Enabled:false);
+            motionArt.Pose(3,0);
+            Check(motionArt.SwimAngle==0 && motionArt.BellScale==1,"subject motion respects disable");
+            var animation = win.AnimationEditor();
+            var motionPanel = (System.Windows.Controls.StackPanel)((System.Windows.Controls.ScrollViewer)animation.Content).Content;
+            var angel = (AngelArt)motionPanel.Children.OfType<System.Windows.Controls.Border>().First().Child;
+            Render("animation", 402, 650, animation);
+            angel.Pose(.8,0);
+            Check(Math.Abs(angel.LeftAngle)>1 && angel.LeftAngle == -angel.RightAngle && 
+                Math.Abs(angel.LiftOffset)>1 && Math.Abs(angel.HairAngle)>1 && angel.HaloScale>1 &&
+                angel.ParticlesVisible, "independent wing, float, hair, halo and particle motion");
+            var idleAngle = angel.LeftAngle;
+            for (int i = 0; i < 25; i++) angel.Pose(.8,1);
+            Check(angel.LeftAngle>idleAngle+3, "audio envelope increases wing motion");
+            angel.Motion = new AngelMotion(Wings:false,Floating:false,Hair:false,Halo:false,Particles:false,Audio:false,Shimmer:false);
+            angel.Pose(.8,1);
+            Check(angel.LeftAngle==0 && angel.LiftOffset==0 && angel.HairAngle==0 && angel.HaloScale==1 &&
+                !angel.ParticlesVisible, "individual motion switches");
+            angel.Motion = new AngelMotion(Enabled:false);
+            angel.Pose(.8,1);
+            Check(!angel.Running && angel.LeftAngle==0 && angel.LiftOffset==0, "disabled animation is static");
+            var originalMotion = win.Resources["AngelMotion"];
+            var speed = motionPanel.Children.OfType<System.Windows.Controls.Slider>().First();
+            speed.Value=1.5;
+            Check(((AngelMotion)win.Resources["AngelMotion"]).Speed==1.5, "live animation speed setting");
+            animation.Close();
+            Check(Equals(win.Resources["AngelMotion"], originalMotion), "cancel restores animation settings");
+            var editor = win.ColorEditor();
+            var panel = (System.Windows.Controls.StackPanel)((System.Windows.Controls.ScrollViewer)editor.Content).Content;
+            var combos = panel.Children.OfType<System.Windows.Controls.ComboBox>().ToArray();
+            var before = win.Resources["AngelInk"].ToString();
+            combos[0].SelectedIndex = 2;
+            Check(win.Resources["AngelInk"].ToString() != before, "palette preview changes artwork");
+            combos[1].SelectedIndex = 3;
+            var hex = panel.Children.OfType<System.Windows.Controls.DockPanel>().First().Children.OfType<System.Windows.Controls.TextBox>().Single();
+            hex.Text = "#FFFEDD";
+            Check(win.Resources["AngelInk"].ToString() == "#FFFFFEDD", "custom artwork color");
+            Render("colors", 392, 552, editor);
+            Render("ice", 1164, 761);
+            editor.Close();
+            Check(win.Resources["AngelInk"].ToString() == before, "cancel restores palette");
             var browser = new LibraryBrowser(win, [s, new Session { Title = "Draft" }], s, true);
             Render("library", 930, 580, browser);
             browser.Kind.SelectedIndex = 1;
@@ -394,7 +495,51 @@ internal static class Tests
             browser.Query.Text = "review this line";
             browser.Refresh();
             Check(browser.Selected == s, "library annotation search");
+            browser.SelectMode.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            browser.Results.SelectAll();
+            Check(browser.Results.SelectedItems.Count == 1 && browser.Transfer.IsEnabled, "select only visible matches");
+            browser.Query.Clear();
+            browser.Kind.SelectedIndex = 0;
+            browser.Refresh();
+            browser.Results.SelectAll();
+            Check(browser.Results.SelectedItems.Count == 2 && !browser.OpenSession.IsEnabled, "multi-session selection");
+            Render("bulk", 930, 580, browser);
+            browser.ShowSessions([s, new Session { Title = "Second" }]);
+            Check(browser.Selected == null && !browser.Purge.IsEnabled && !browser.Transfer.IsEnabled,
+                "Trash never preselects a session");
+            browser.SelectMode.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            browser.Results.SelectAll();
+            Render("trash", 760, 450, browser);
+            Check(browser.Purge.IsEnabled && browser.Purge.ActualWidth >= 100 && browser.Transfer.IsEnabled,
+                "compact Trash offers both restore and permanent delete");
+            browser.Query.Text = "Second";
+            browser.Refresh();
+            Check(!browser.Purge.IsEnabled && browser.Selected == null, "filter clears destructive selection");
+            browser.ShowSessions(null);
+            Check(browser.Purge.Visibility == Visibility.Collapsed && browser.OpenSession.IsEnabled, "return to library");
             browser.Close();
+            win.TitleBox.Text = "  Weekly notes  ";
+            Check(win.DraftTitle(null) == "Weekly notes" && win.DraftTitle("sample.wav") == "Weekly notes", "custom session name before capture and import");
+            win.TitleBox.Clear();
+            Check(win.DraftTitle("sample.wav") == "sample", "default import name");
+            Check(win.Spoken.Items.Count == 15 && win.Spoken.SelectedIndex == 0 && win.Target.Items.Count == 100, "language menus");
+            win.Spoken.SelectedValue = "fr";
+            win.TranslationOn.IsChecked = true;
+            win.Target.SelectedValue = "ar";
+            Render("languages", 1004, 650);
+            var bilingual = new Session { Translate = true, TargetLanguage = "es", Lines = [new Line(10,1200,"Hello")] };
+            bilingual.Translations[0] = new("Hello","Hola");
+            win.LoadSession(bilingual);
+            Check(bilingual.Lines[0].Rendering.Text == "Hola" && MainWindow.TranslatedCopy(bilingual).Export("srt").Contains("Hola")
+                && bilingual.Export("txt").Trim() == "Hello", "translation preserves original text and timing");
+            Check(MainWindow.TranslatedCopy(bilingual,true).Export("srt").Contains("Hello\nHola") &&
+                MainWindow.TranslatedCopy(bilingual,true).Lines[0].Start == 10,"bilingual export preserves timestamps and source");
+            Check(LibraryBrowser.Matches(bilingual,"Hola"),"translation searchable in library");
+            var rtl = new Line(0,1000,"Test");
+            rtl.Rendering.Update("\u0645\u0631\u062d\u0628\u0627");
+            Check(rtl.Rendering.Direction == FlowDirection.RightToLeft,"right-to-left translation layout");
+            Check(Translator.IsSentenceEnd("\u061F") && Translator.IsSentenceEnd("\u3002") &&
+                Session.Clock(90000000) == "25:00:00","multilingual punctuation and long subtitle timestamps");
             win.LoadSession(s);
             win.Lines.SelectedIndex = 1;
             Check(win.PhrasePlay.IsEnabled && win.Timeline.Value == s.Lines[1].Start &&

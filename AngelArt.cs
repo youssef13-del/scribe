@@ -1,148 +1,262 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Diagnostics;
+using System.ComponentModel;
 
 namespace Scribe;
 
-// Draw the engraving once. Only cached layers move, never individual glyphs.
-public sealed class AngelArt : Viewbox
+public sealed record AngelMotion(bool Enabled = true, bool Wings = true, bool Floating = true,
+    bool Hair = true, bool Halo = true, bool Particles = true, bool Audio = true,
+    bool Shimmer = true, double Speed = 1, double Intensity = .8)
 {
-    const int WidthCells = 137, HeightCells = 69;
-    readonly Grid layers = new() { Width = WidthCells * 6.6, Height = HeightCells * 12 };
+    internal double Rate => double.IsFinite(Speed) ? Math.Clamp(Speed,.25,2) : 1;
+    internal double Strength => double.IsFinite(Intensity) ? Math.Clamp(Intensity,0,1) : .8;
+}
+
+public sealed partial class AngelArt : Viewbox
+{
+    internal const int Columns = 575, Rows = 329;
+    const int Pad = 40;
+    static readonly Dictionary<string,BitmapSource[]> ArtCache = new(StringComparer.Ordinal);
+    static BitmapSource[] ArtLayers(string id)
+    {
+        if (!ArtCache.TryGetValue(id,out var layers)) ArtCache[id]=layers=Render(id);
+        return layers;
+    }
+    public static readonly DependencyProperty ArtworkProperty = DependencyProperty.Register(nameof(Artwork),
+        typeof(string),typeof(AngelArt),new PropertyMetadata("angel",(d,_)=>((AngelArt)d).ApplyArtwork()));
+    public string Artwork { get => (string)GetValue(ArtworkProperty); set => SetValue(ArtworkProperty,value); }
+    string ArtId => ArtCatalog.Normalize(Artwork);
+    static readonly int[] Left = [51,48,50,58,54,52,51,50,50,50,49,49,48,47,47,48,49,49,48,47,46,45,44,43,42,41,40,41,42,43,44,46,46,45,43,41,40,40,40,40,40,40,40,40,41,40,48];
+    static readonly int[] Right = [63,67,63,58,62,64,65,66,66,67,69,70,73,77,82,86,89,91,92,92,89,89,89,87,84,82,69,71,73,76,80,84,88,91,93,94,95,95,94,93,90,81,77,65,60,54,49];
+    public static readonly DependencyProperty MotionProperty = DependencyProperty.Register(nameof(Motion),
+        typeof(AngelMotion), typeof(AngelArt), new PropertyMetadata(new AngelMotion(), (d,_) => ((AngelArt)d).Update()));
+    public AngelMotion Motion { get => (AngelMotion)GetValue(MotionProperty); set => SetValue(MotionProperty,value); }
+
+    readonly Canvas scene = new() { Width = Columns+2*Pad, Height = Rows+2*Pad, ClipToBounds = true };
+    readonly Canvas figure = new() { Width = Columns, Height = Rows };
+    readonly TranslateTransform lift = new();
+    readonly ScaleTransform breath = new(1,1,Columns/2,Rows*.6);
+    readonly RotateTransform leftWing = new(0,225,140), rightWing = new(0,365,140);
+    readonly SkewTransform hair = new(0,0,335,83);
+    readonly ScaleTransform halo = new(1,1,Columns/2,12);
+    readonly RotateTransform turn = new(0,Columns/2,Rows/2);
+    readonly ScaleTransform leftFold = new(1,1,225,140), rightFold = new(1,1,365,140);
+    readonly ScaleTransform bell = new(1,1,Columns/2,120);
+    readonly Border[] plates = new Border[5];
+    readonly TextBlock[] dust = new TextBlock[12];
+    readonly TranslateTransform[] drift = new TranslateTransform[12];
+    readonly DispatcherTimer timer;
+    readonly Stopwatch clock = new();
     Window? host;
-    bool moving;
+    double audio, envelope;
+    internal double LeftAngle => leftWing.Angle;
+    internal double RightAngle => rightWing.Angle;
+    internal double LiftOffset => lift.Y;
+    internal double HairAngle => hair.AngleX;
+    internal double HaloScale => halo.ScaleX;
+    internal bool ParticlesVisible => dust[0].Visibility == Visibility.Visible;
+    internal bool Running => timer.IsEnabled;
 
     public AngelArt()
     {
-        Child = layers;
         IsHitTestVisible = false;
+        SetResourceReference(MotionProperty,"AngelMotion");
+        SetResourceReference(ArtworkProperty,"SelectedArtwork");
         Stretch = Stretch.Uniform;
-        var sky = new Plate();
-        var random = new Random(48);
-        for (int i = 0; i < 470; i++)
-            sky.Dot(random.Next(-67,68), random.Next(2,65), i%13 == 0 ? '+' : '.');
-        foreach (var radius in new[] { 18, 20, 37, 52 })
-            sky.Ring(0, 24, radius, radius * .49, radius == 20 ? ':' : '-');
-        for (int x = -40; x <= 40; x += 8)
+        Child = scene;
+        Canvas.SetLeft(figure,Pad);
+        Canvas.SetTop(figure,Pad);
+        scene.Children.Add(figure);
+        var transforms = new TransformGroup();
+        transforms.Children.Add(breath);
+        transforms.Children.Add(turn);
+        transforms.Children.Add(lift);
+        figure.RenderTransform = transforms;
+        for (int i = 0; i < plates.Length; i++)
         {
-            int end = 66 - Math.Abs(x)/2 - random.Next(6);
-            for (int y = 30; y < end; y++)
-                sky.Dot(x,y, y%9 == 0 ? '+' : '|');
-            sky.Dot(x,end,'o');
+            var plate = new Border { Width=Columns, Height=Rows, OpacityMask=new ImageBrush(ArtLayers(ArtId)[i]) };
+            plate.SetResourceReference(Border.BackgroundProperty,"AngelInk");
+            RenderOptions.SetBitmapScalingMode(plate,BitmapScalingMode.HighQuality);
+            plates[i] = plate;
+            figure.Children.Add(plate);
         }
-        foreach (var sign in new[] { -1, 1 })
+        var left=new TransformGroup(); left.Children.Add(leftFold);left.Children.Add(leftWing); plates[0].RenderTransform=left;
+        var right=new TransformGroup(); right.Children.Add(rightFold);right.Children.Add(rightWing); plates[1].RenderTransform=right;
+        plates[2].RenderTransform=bell;
+        plates[3].RenderTransform = hair;
+        plates[4].RenderTransform = halo;
+        for (int i = 0; i < dust.Length; i++)
         {
-            sky.Ring(sign*31,33,14,7,':');
-            sky.Ring(sign*31,33,12,6,'+');
-            for (int j=0; j<120; j++)
-            {
-                double a = j*.09;
-                sky.Dot(sign*(31+j*.09*Math.Cos(a)),33+j*.045*Math.Sin(a),'~');
-            }
-            for (int x=24; x<65; x++)
-                sky.Dot(sign*x,20,x%12 == 0 ? '+' : '-');
-            for (int y=3; y<67; y++)
-                sky.Dot(0,y,y%6 == 0 ? '+' : '|');
+            var star = new TextBlock { Text = i%4==0 ? "+" : i%3==0 ? ":" : ".", FontFamily=new FontFamily("Consolas"), FontSize=14 };
+            star.SetResourceReference(TextBlock.ForegroundProperty,"AngelInk");
+            star.RenderTransform = drift[i] = new TranslateTransform();
+            star.Visibility = Visibility.Collapsed;
+            dust[i] = star;
+            scene.Children.Add(star);
         }
-        Add(sky, .58);
-        foreach (int side in new[] { -1, 1 })
+        timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(42) };
+        timer.Tick += (_,_) => Pose(clock.Elapsed.TotalSeconds, audio);
+        ApplyArtwork();
+        Loaded += (_,_) =>
         {
-            var wing = new Plate();
-            // Three overlapping rows of flight feathers, rooted at the shoulders.
-            for (int row = 0; row < 3; row++)
-            for (int i = 0; i < 17; i++)
-            {
-                double angle = (i-11)*.091;
-                double length = (60 - i*1.55 - row*11) * (1 + .08*Math.Cos(i*4));
-                for (int j = 0; j <= 100; j++)
-                {
-                    double t = j*.01, r = t*length;
-                    double x = 6 + r*Math.Cos(angle) + 4*Math.Sin(Math.PI*t);
-                    double y = 26 + r*Math.Sin(angle)*.43 - 6*Math.Sin(Math.PI*t) - 1*t;
-                    wing.Dot(side*x,y, t < .34 ? '@' : side == 1 ? '/' : '\\');
-                    if (j < 72)
-                        wing.Dot(side*x,y+1, t < .4 ? '%' : i%2 == 0 ? ':' : '~');
-                }
-            }
-            Add(wing,.9);
-        }
-        var body = new Plate();
-        body.Ring(0,14,10,2,'=');
-        body.Ring(0,14,8,1,'-');
-        body.Dot(0,11,'+');
-        for (int y = 17; y <= 60; y++)
-        {
-            double w = y < 24 ? Math.Sqrt(Math.Max(1, 1-Math.Pow((y-20)/3.7,2)))*5 :
-                y < 33 ? 10-(y-24)*.6 : 5+(y-33)*.44;
-            for (int x = -(int)w; x <= (int)w; x++)
-            {
-                if (y > 53 + 6*Math.Cos(x*.67)) continue;
-                double fold = Math.Cos(x*12/w + y*.23);
-                body.Dot(x,y,y < 24 ? (x < -2 ? ':' : '@') : Math.Abs(x)>w-1 ? '/' :
-                    fold > .4 ? '#' : fold > -.4 ? '|' : '.');
-            }
-            if (y is >= 25 and <= 38)
-                foreach (var sign in new[] { -1,1 })
-                {
-                    double arm = 9 + (y-25)*1.1;
-                    body.Dot(sign*arm,y,'@');
-                    body.Dot(sign*(arm+1),y,';');
-                }
-        }
-        Add(body,1);
-        Loaded += (_,_) => { host = Window.GetWindow(this); if (host != null) host.StateChanged += Update; Update(null,EventArgs.Empty); };
-        Unloaded += (_,_) => { if (host != null) host.StateChanged -= Update; host = null; Update(null,EventArgs.Empty); };
-        IsVisibleChanged += (_,_) => Update(null,EventArgs.Empty);
-    }
-
-    void Add(Plate plate, double opacity)
-    {
-        var text = new TextBlock
-        {
-            Text = plate.ToString(), FontFamily = new FontFamily("Consolas"), FontSize = 12,
-            LineHeight = 12, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-            Opacity = opacity, RenderTransformOrigin = new Point(.5,.37),
-            RenderTransform = new RotateTransform(), CacheMode = new BitmapCache()
+            host = Window.GetWindow(this);
+            if (host != null) host.StateChanged += HostChanged;
+            SystemParameters.StaticPropertyChanged += SystemChanged;
+            Update();
         };
-        TextOptions.SetTextFormattingMode(text, TextFormattingMode.Ideal);
-        text.SetResourceReference(TextBlock.ForegroundProperty, "AngelInk");
-        layers.Children.Add(text);
+        Unloaded += (_,_) =>
+        {
+            if (host != null) host.StateChanged -= HostChanged;
+            SystemParameters.StaticPropertyChanged -= SystemChanged;
+            host = null;
+            Update();
+        };
+        IsVisibleChanged += (_,_) => Update();
+    }
+    void ApplyArtwork()
+    {
+        if (plates == null || plates[0] == null || timer == null) return;
+        var id = ArtId;
+        var masks = ArtLayers(id);
+        for (int i=0;i<plates.Length;i++) plates[i].OpacityMask=new ImageBrush(masks[i]);
+        leftWing.CenterX=id=="koi" ? 325 : id=="moth" ? 275 : id=="raven" ? 275 : 225;
+        rightWing.CenterX=id=="koi" ? 255 : id=="moth" ? 300 : id=="raven" ? 330 : 365;
+        leftWing.CenterY=id=="koi" ? 98 : id=="moth" ? 91 : 140;
+        rightWing.CenterY=id=="koi" ? 231 : id=="moth" ? 91 : 140;
+        halo.CenterY=id=="angel" ? 12 : 161;
+        hair.CenterY=id=="jelly" ? 120 : id=="rose" ? 180 : id=="kitsune" ? 240 : 83;
+        leftFold.CenterX=leftWing.CenterX;leftFold.CenterY=leftWing.CenterY;
+        rightFold.CenterX=rightWing.CenterX;rightFold.CenterY=rightWing.CenterY;
+        blinkIndex=0;
+        Pose(0,0,true);
+        Update();
+    }
+    void HostChanged(object? s, EventArgs e) => Update();
+    void SystemChanged(object? s, PropertyChangedEventArgs e) => Update();
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == OpacityProperty || e.Property == ActualWidthProperty) Update();
+    }
+    internal void SetAudio(double level) => audio = double.IsFinite(level) ? Math.Clamp(level,0,1) : 0;
+
+    void Update()
+    {
+        if (timer == null) return;
+        bool run = host != null && host.WindowState != WindowState.Minimized && IsVisible && Opacity > .1 &&
+            Motion.Enabled && Motion.Strength > 0 && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+        if (run)
+        {
+            timer.Interval = TimeSpan.FromMilliseconds(ActualWidth < 160 ? 67 : 42);
+            if (!timer.IsEnabled) { clock.Restart(); timer.Start(); }
+        }
+        else
+        {
+            timer.Stop();
+            clock.Reset();
+            envelope = 0;
+            Pose(0,0,true);
+        }
     }
 
-    void Update(object? sender, EventArgs args)
+    internal void Pose(double seconds, double signal, bool rest = false)
     {
-        bool run = host != null && host.WindowState != WindowState.Minimized && IsVisible &&
-            SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
-        if (run == moving) return;
-        moving = run;
-        static DoubleAnimation Drift(double from, double to, double seconds) =>
-            new(from, to, TimeSpan.FromSeconds(seconds))
+        var m = Motion;
+        double a = !rest && m.Enabled ? m.Strength : 0;
+        double t = seconds*m.Rate;
+        envelope += (Math.Clamp(signal,0,1)-envelope)*.18;
+        double pulse = m.Audio ? envelope : 0;
+        var id = ArtId;
+        bool winged = id is "angel" or "moth" or "raven";
+        double range = id=="angel" ? 5 : id=="moth" ? 7 : id=="raven" ? 5 : 0;
+        double wing = m.Wings ? a*(Math.Sin(t*1.7)*range + (range>0 ? pulse*7 : 0)) : m.Audio && range>0 ? a*pulse*7 : 0;
+        leftWing.Angle = wing;
+        rightWing.Angle = -wing;
+        lift.Y = m.Floating ? Math.Sin(t*1.28)*8*a : 0;
+        breath.ScaleY = 1 + (m.Floating ? Math.Sin(t*1.8)*.012*a : 0) + (!winged && m.Audio ? pulse*.035*a : 0);
+        breath.ScaleX = 1 + (m.Floating ? Math.Sin(t*1.8)*.006*a : 0) + (!winged && m.Audio ? pulse*.035*a : 0);
+        hair.AngleX = m.Hair ? Math.Sin(t*1.65-.4)*(id is "jelly" or "angel" or "raven" ? 3.5 : 1.2)*a : 0;
+        halo.ScaleX = halo.ScaleY = 1+(m.Halo ? Math.Sin(t*2)*.075*a : 0);
+        plates[4].Opacity = 1-(m.Halo ? (.5+.5*Math.Sin(t*2))*.25*a : 0);
+        for (int i = 0; i < 4; i++)
+            plates[i].Opacity = 1-(m.Shimmer ? (.5+.5*Math.Sin(t*1.5-i*.85))*.19*a : 0);
+        PoseSubject(id,t,a,pulse,m,rest);
+        for (int i = 0; i < dust.Length; i++)
+        {
+            bool show = (id=="hourglass" ? m.Hair : m.Particles) && a > 0 && ActualWidth >= 160;
+            dust[i].Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) continue;
+            double phase = (t*.09 + i*.137)%1;
+            if(id=="hourglass")
             {
-                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            };
-        layers.Children[0].BeginAnimation(OpacityProperty, run ? Drift(.45,.85,3.8) : null);
-        for (int i = 1; i <= 2; i++)
-            ((RotateTransform)layers.Children[i].RenderTransform).BeginAnimation(RotateTransform.AngleProperty,
-                run ? Drift(0, i == 1 ? 4 : -4, 3.2) : null);
+                phase=(t*.9+i*.19)%1;
+                drift[i].X=Pad+Columns*.5+(i%3-1)*2;
+                drift[i].Y=Pad+Rows*.48+phase*Rows*.20;
+                dust[i].Opacity=Math.Sin(phase*Math.PI)*a;
+            }
+            else
+            {
+                drift[i].X = (i%2==0 ? 17 : scene.Width-85) + (i*29%62) + Math.Sin(t*.75+i)*14*a;
+                drift[i].Y = 24 + (1-phase)*(scene.Height-48);
+                dust[i].Opacity = Math.Sin(phase*Math.PI)*.65*a;
+            }
+        }
     }
 
-    sealed class Plate
+    static BitmapSource[] Render(string id,int blink=0)
     {
-        readonly char[] cells = new string(' ', WidthCells*HeightCells).ToCharArray();
-        public void Dot(double x, double y, char glyph)
+        bool angel = id == "angel";
+        using var stream = typeof(AngelArt).Assembly.GetManifestResourceStream(angel ? "Scribe.Angel.tones" : $"Scribe.Gallery.{id}.tones")
+            ?? throw new InvalidDataException("Missing angel engraving.");
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        const int stride = Columns * 4;
+        var masks = Enumerable.Range(0,5).Select(_ => new byte[stride*Rows]).ToArray();
+        var art=new string[Rows/7];
+        for(int y=0;y<art.Length;y++) art[y]=reader.ReadLine() ?? throw new InvalidDataException("Missing sprite row.");
+        if(id=="eye" && blink>0) art=BlinkRows(art,blink);
+        for (int rowIndex=0; rowIndex<Rows/7;rowIndex++)
         {
-            int column = WidthCells/2 + (int)Math.Round(x), row = (int)Math.Round(y);
-            if ((uint)column < WidthCells && (uint)row < HeightCells)
-                cells[row*WidthCells + column] = glyph;
+            var row = art[rowIndex];
+            if (!angel && row.Length != 230) throw new InvalidDataException("Invalid gallery art row.");
+            for (int c=0;c<(angel ? row.Length : 115);c++)
+            {
+                int glyph = row[c] switch
+                {
+                    ' ' => 0, '.' => 0b000_000_000_010_000,
+                    ':' => 0b000_010_000_010_000, '+' => 0b000_010_111_010_000,
+                    '*' => 0b000_101_010_101_000, '=' => 0b000_111_000_111_000,
+                    '/' => 0b001_001_010_100_100, '\\' => 0b100_100_010_001_001,
+                    '|' => 0b010_010_010_010_010, '<' => 0b001_010_100_010_001,
+                    '_' => 0b000_000_000_000_111,
+                    '-' => 0b000_000_111_000_000,
+                    'x' => 0b000_101_010_101_000,
+                    'O' => 0b111_101_101_101_111,
+                    '%' => 0b101_001_010_100_101,
+                    '#' => 0b101_111_101_111_101, '@' => 0b111_111_111_111_111,
+                    _ => throw new InvalidDataException("Unknown sprite character.")
+                };
+                int layer = !angel ? row[c+115]-'0' : c<Left[rowIndex] ? 0 : c>Right[rowIndex] ? 1 :
+                    rowIndex<3 ? 4 : rowIndex is >=12 and <=24 && c>=Math.Max(68,Right[rowIndex]-15) ? 3 : 2;
+                byte alpha = row[c] switch { '#' => angel ? (byte)158 : (byte)215, '*' => angel ? (byte)114 : (byte)175, _ => 255 };
+                for (int j=0;j<5;j++)
+                for (int i=0;i<3;i++)
+                {
+                    if ((glyph & (1 << (14-j*3-i))) == 0) continue;
+                    int pos = (rowIndex*7+j+1)*stride+(c*5+i+1)*4;
+                    masks[layer].AsSpan(pos,4).Fill(alpha);
+                }
+            }
         }
-        public void Ring(double x, double y, double rx, double ry, char glyph)
+        return masks.Select(mask =>
         {
-            for (double a = 0; a < Math.Tau; a += .018)
-                Dot(x + rx*Math.Cos(a),y + ry*Math.Sin(a),glyph);
-        }
-        public override string ToString() => string.Join("\n", Enumerable.Range(0,HeightCells)
-            .Select(row => new string(cells,row*WidthCells,WidthCells)));
+            var bitmap = BitmapSource.Create(Columns,Rows,96,96,PixelFormats.Pbgra32,null,mask,stride);
+            bitmap.Freeze();
+            return bitmap;
+        }).ToArray();
     }
 }
+

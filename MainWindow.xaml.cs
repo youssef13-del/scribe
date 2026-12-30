@@ -72,10 +72,11 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Fade((FrameworkElement)Content);
         if (storage == null)
             Loaded += (_, _) => warmup ??= WarmUp();
-        Closed += (_, _) => { timer.Stop(); StopPhrase(); debounce.Stop(); player.Close(); closed = true; standby?.Dispose(); standby = null; };
+        Closed += (_, _) => { timer.Stop(); StopTranslation(); StopPhrase(); debounce.Stop(); player.Close(); closed = true; standby?.Dispose(); standby = null; };
         AddHandler(Button.PreviewMouseDownEvent, new MouseButtonEventHandler(PressMotion), true);
 
         StudioInit();
+        SetupLanguages();
         LoadSession(new Session());
         if (damaged > 0)
             Status.Text = $"{damaged} session file(s) unreadable. Loaded backup copies where available.";
@@ -122,6 +123,7 @@ public partial class MainWindow : Window
             Array.Copy(levels, 1, levels, 0, levels.Length - 1);
             levels[^1] = Math.Max(job.Level, levels[^2] * .74f);
             job.Level = 0;
+            LiveAngel.SetAudio(job.Paused || job.Stopped ? 0 : levels[^1]);
 
             State.Text = job.Stopped ? "Finishing…" : job.Paused ? "Paused" : importing ? "Importing" : job.Elapsed == 0 ? "Connecting…" : "Listening";
             if (importing && !job.Stopped && job.MediaDuration > 0)
@@ -209,7 +211,10 @@ public partial class MainWindow : Window
     void NewClick(object sender, RoutedEventArgs e)
     {
         if (!Busy && Save())
+        {
             LoadSession(new());
+            TitleBox.Focus();
+        }
     }
     internal void LoadSession(Session s)
     {
@@ -226,8 +231,10 @@ public partial class MainWindow : Window
         Timeline.Value = 0;
         PositionText.Text = "00:00:00";
         current = s;
+        LoadLanguages(s);
 
-        TitleBox.Text = s.Title;
+        TitleBox.Text = Saved ? s.Title : "";
+        NameHint.Visibility = ShowIf(!Saved);
         Find.Clear();
         starred = false;
         Timer.Text = Session.Clock(s.Duration);
@@ -254,14 +261,17 @@ public partial class MainWindow : Window
     void RefreshControls()
     {
         Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
+        LiveAngelBox.Visibility = ShowIf(viewPrefs.ShowAngel && job != null);
+        if (job == null) LiveAngel.SetAudio(0);
         New.IsEnabled = Import.IsEnabled = History.IsEnabled = Filter.IsEnabled = !Busy;
         if (job == null || !importing)
             FileProgress.Visibility = Visibility.Collapsed;
         Controls.Visibility = ShowIf(!Saved);
         Controls.IsEnabled = !Busy;
         SessionInfo.Visibility = ShowIf(Saved);
-        SessionInfo.Text = current.Source + "    ·    " + (current.Language == "auto" ? "Automatic language detection" : current.Language) +
-            (current.Translate ? " → English" : "");
+        SessionInfo.Text = current.Source + "    ·    " + SpeechName(current.Language);
+        SessionInfo.ToolTip = SessionInfo.Text;
+        KeepAudio.Visibility = ShowIf(!Saved);
         Delete.IsEnabled = Saved && !Busy;
         Notes.IsEnabled = Saved;
         Delete.Visibility = ShowIf(Saved && !Busy);
@@ -279,9 +289,14 @@ public partial class MainWindow : Window
         ResumeImport.Visibility = ShowIf(!Busy && ImportSource.CanResume(current));
         TitleBox.IsReadOnly = setup != null;
     }
+    internal string DraftTitle(string? file) =>
+        !Saved && !string.IsNullOrWhiteSpace(TitleBox.Text) ? TitleBox.Text.Trim() :
+        file == null ? current.Title : Path.GetFileNameWithoutExtension(file);
+
     void TitleChanged(object sender, TextChangedEventArgs e)
     {
-        if (loading)
+        NameHint.Visibility = ShowIf(!Saved && TitleBox.Text.Length == 0);
+        if (loading || !Saved)
             return;
         current.Title = TitleBox.Text.Trim();
         if (current.Title.Length == 0)
@@ -429,7 +444,7 @@ public partial class MainWindow : Window
         }
         if (Saved && file != null && resume == null)
         {
-            if (!Confirm("Import with the current settings?\n\n" + "Automatic language detection" +
+            if (!Confirm("Import with the current settings?\n\n" + Spoken.Text + (TranslationOn.IsChecked == true ? " → " + Target.Text : "") +
                 (KeepAudio.IsChecked == true ? "\nKeep audio for replay" : "\nTranscript only") +
                 "\n\nChoose New session to change these settings."))
                 return;
@@ -441,10 +456,11 @@ public partial class MainWindow : Window
         importing = file != null;
         var s = new Session
         {
-            Title = file == null ? current.Title : Path.GetFileNameWithoutExtension(file),
+            Title = DraftTitle(file),
             Source = file == null ? (mic ? "Microphone" : "Computer audio") : Path.GetFileName(file),
-            Language = "auto",
-            Translate = false,
+            Language = resume?.Language ?? SpokenCode,
+            Translate = resume?.Translate ?? TranslationOn.IsChecked == true,
+            TargetLanguage = resume?.TargetLanguage ?? TargetCode,
             Folder = Path.Combine(root, Guid.NewGuid().ToString("N"))
         };
         if (resume != null)
@@ -455,6 +471,7 @@ public partial class MainWindow : Window
             s.Notes = resume.Notes;
             s.Favorite = resume.Favorite;
             s.Lines.AddRange(resume.Lines);
+            s.Translations = new(resume.Translations);
             s.Duration = s.Lines.LastOrDefault()?.End ?? 0;
             audio = File.Exists(resume.AudioPath);
         }
@@ -482,6 +499,7 @@ public partial class MainWindow : Window
         {
             using var live = standby ?? new Engine.Live(threads: preferences.Cpu);
             standby = null;
+            live.Language = s.Language;
             runningEngine = live;
             await runner.Run(s, file, mic, audio, batch => Dispatcher.Invoke(() =>
             {
@@ -503,6 +521,7 @@ public partial class MainWindow : Window
                     RefreshControls();
                 }
                 RefreshLines(true);
+                QueueTranslations();
             }), (emit, token) =>
             {
                 if (file == null)
@@ -521,6 +540,11 @@ public partial class MainWindow : Window
             draft = "";
             Draft.Text = "";
             Draft.Visibility = Visibility.Collapsed;
+            if (s.Complete && batchCount > 1 && s.Translate && !closeWhenDone)
+            {
+                State.Text = "Finishing translation";
+                await translationTask;
+            }
             job = null;
             dirty = true;
             bool saved = Save();
@@ -532,6 +556,7 @@ public partial class MainWindow : Window
                 RefreshLines();
                 error = "Could not save. Export a copy. " + lastError;
             }
+
             if (runner.Stopped || error != null)
                 haltQueue = true;
             if (saved && s.Complete && file != null)
@@ -561,6 +586,7 @@ public partial class MainWindow : Window
             if (!Confirm("Stop and finish saving before closing?"))
                 return;
             closeWhenDone = true;
+            StopTranslation();
             setup?.Cancel();
             job?.Stop();
             RefreshControls();

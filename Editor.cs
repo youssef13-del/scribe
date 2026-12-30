@@ -67,7 +67,7 @@ public partial class MainWindow
         for (; indexed < current.Lines.Count; indexed++)
         {
             var line = current.Lines[indexed];
-            if ((starred && !line.Star) || (!line.Display.Contains(q, StringComparison.CurrentCultureIgnoreCase) && !(line.Annotation ?? "").Contains(q, StringComparison.CurrentCultureIgnoreCase)))
+            if ((starred && !line.Star) || (!line.Display.Contains(q, StringComparison.CurrentCultureIgnoreCase) && !(line.Annotation ?? "").Contains(q, StringComparison.CurrentCultureIgnoreCase) && !line.Rendering.Text.Contains(q,StringComparison.CurrentCultureIgnoreCase)))
                 continue;
             words += Regex.Count(line.Text, @"\S+");
             rows.Add(line);
@@ -93,8 +93,8 @@ public partial class MainWindow
         EmptySurface.Visibility = ShowIf(!Saved && !Busy && !filtered);
         if (EmptySurface.Visibility == Visibility.Visible)
         {
-            EmptyTitle.Foreground = System.Windows.Media.Brushes.White;
-            EmptyHint.Foreground = (System.Windows.Media.Brush)Resources["AngelInk"];
+            EmptyTitle.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "StageText");
+            EmptyHint.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "StageText");
         }
         else
         {
@@ -108,7 +108,7 @@ public partial class MainWindow
         EmptyTitle.Text = filtered ? "No matching lines" : job != null ? (importing ? "Transcribing file" : "Listening for speech") : Saved ? "No speech detected" : "Drop a recording here";
         EmptyHint.Text = filtered ? "Try another search or turn off the star filter." : job != null ? "Waiting for the first phrase." :
             Saved ? "Check your audio source and recording level." : Engine.Ready ?
-            "Import a file, or choose a live source and press Record." : "Reinstall Scribe to restore local transcription.";
+            "Or choose an audio source and press Record." : "Reinstall Scribe to restore local transcription.";
         Export.IsEnabled = Saved;
         Edit.IsEnabled = Lines.SelectedItem != null;
         Copy.IsEnabled = visible.Count > 0;
@@ -311,22 +311,7 @@ public partial class MainWindow
         }
     }
     void DeleteClick(object sender, RoutedEventArgs e)
-    {
-        if (Busy || !Saved || !Confirm("Permanently delete this session, including its transcript, backup, notes and saved audio? Exported copies will remain."))
-            return;
-        waveRead?.Cancel();
-        player.Close();
-        var folder = current.Folder;
-        if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out _) || Path.GetDirectoryName(folder) != root ||
-           File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("Invalid session directory.");
-        foreach (var file in new[] { "source.json", "audio.wav", "speech.jsonl", "transcript.txt", "session.bak", "session.json" })
-            File.Delete(Path.Combine(folder, file));
-        if (!Directory.EnumerateFileSystemEntries(folder).Any())
-            Directory.Delete(folder);
-        sessions.Remove(current);
-        LoadSession(new());
-    }
+        => DeleteToTrash();
     readonly System.Windows.Threading.DispatcherTimer phraseClock = new() { Interval = TimeSpan.FromMilliseconds(25) };
     double phraseEnd;
 

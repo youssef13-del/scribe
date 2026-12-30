@@ -6,6 +6,17 @@ namespace Scribe;
 static class Engine
 {
     internal const string Model = "cohere-transcribe-2-nano.int8.onnx";
+    // Index zero selects language detection. The worker reads this index once per session.
+    static readonly string[] Languages = ["auto", "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"];
+    internal static IReadOnlyList<string> SpokenLanguages { get; } = Array.AsReadOnly(Languages);
+
+    static byte LanguageIndex(string language)
+    {
+        int index = Array.IndexOf(Languages, language);
+        if (index < 0)
+            throw new ArgumentException("Choose a supported spoken language.", nameof(language));
+        return (byte)index;
+    }
     static readonly string Root = Path.Combine(AppContext.BaseDirectory, "engine");
     static readonly string Worker = Path.Combine(AppContext.BaseDirectory, "Scribe.exe");
     static readonly (string Name, string Hash)[] Components = [
@@ -20,6 +31,7 @@ static class Engine
 
     public static async Task VerifyAsync(string language, CancellationToken token)
     {
+        LanguageIndex(language);
         if (!Ready)
             throw new FileNotFoundException("Offline transcription files are missing. Reinstall Scribe.");
         foreach (var (name, hash) in Components)
@@ -45,6 +57,17 @@ static class Engine
         readonly Process process;
         readonly Stream input, output;
         bool ready;
+        byte languageIndex;
+        public string Language
+        {
+            get => Languages[languageIndex];
+            set
+            {
+                if (ready)
+                    throw new InvalidOperationException("Start a new session to change the spoken language.");
+                languageIndex = LanguageIndex(value);
+            }
+        }
         readonly Action<string>? preview;
         public Live(Action<string>? preview = null, int threads = 0)
         {
@@ -102,7 +125,8 @@ static class Engine
         }
         public async Task<List<Cue>> RecognizeAsync(short[] samples, SpeechContext context, bool translate, CancellationToken token)
         {
-            if (translate || samples.Length is < 320 or > 560000 || context.PrefixSamples < 0 || context.PrefixSamples >= samples.Length)
+            // Translation, when enabled, runs on the transcript outside this speech worker.
+            if (samples.Length is < 320 or > 560000 || context.PrefixSamples < 0 || context.PrefixSamples >= samples.Length)
                 throw new InvalidDataException("Unsupported audio segment.");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromMinutes(3));
@@ -113,8 +137,11 @@ static class Engine
                 if (!ready)
                 {
                     await output.ReadExactlyAsync(header, timeout.Token).ConfigureAwait(false);
-                    if (!header.AsSpan().SequenceEqual("NAN1"u8))
+                    if (!header.AsSpan().SequenceEqual("NAN2"u8))
                         throw new InvalidDataException("Incorrect offline runtime.");
+                    // A prewarmed worker may have started before the user chose a language.
+                    header[0] = languageIndex;
+                    await input.WriteAsync(header.AsMemory(0, 1), timeout.Token).ConfigureAwait(false);
                     ready = true;
                 }
                 // Reuse the large transfer buffer during live updates. Clear

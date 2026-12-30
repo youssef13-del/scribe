@@ -68,7 +68,7 @@ Microsoft components you agree to the applicable terms, including the Windows
 SDK terms for D3DCompiler_47_cor3.dll. See https://aka.ms/dotnet-license and
 https://learn.microsoft.com/legal/windows-sdk/license.
 
-See engine\NOTICES.txt for the included transcription engine and model licenses.
+See engine\NOTICES.txt and translator-engine\NOTICES.txt for the included model licenses.
 
 "@ | Set-Content -LiteralPath "$bundle\NOTICES.txt" -Encoding UTF8
 if (Test-Path -LiteralPath "$PSScriptRoot\README.md") {
@@ -88,7 +88,7 @@ foreach ($name in $hashes.Keys) {
 & "$PSScriptRoot\Installer\Sign.ps1" -Path "$bundle\Scribe.exe"
 # Compress the clean stage, never the user's sessions, logs or older builds.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($bundle, "$stage\$archive", [IO.Compression.CompressionLevel]::Optimal, $true)
+[IO.Compression.ZipFile]::CreateFromDirectory($bundle, "$stage\$archive", [IO.Compression.CompressionLevel]::NoCompression, $true)
 $destination = Join-Path $dist 'Scribe'
 if (Test-Path -LiteralPath $destination) {
     # Keep the prior build intact in obj in case the user added local files.
