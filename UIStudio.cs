@@ -17,6 +17,7 @@ public partial class MainWindow
         {
             get; set;
         }
+        public bool ShowAngel { get; set; } = true;
         public bool Pin { get; set; } = true;
         public double Alpha { get; set; } = .9;
         public double Size { get; set; } = 25;
@@ -43,6 +44,7 @@ public partial class MainWindow
         catch (Exception) { viewPrefs = new(); }
         if (viewPrefs.Theme is not ("Dark" or "Light" or "System"))
             viewPrefs.Theme = "System";
+        Backdrop.Visibility = ShowIf(viewPrefs.ShowAngel);
         viewPrefs.Alpha = Math.Clamp(viewPrefs.Alpha, .15, 1);
         viewPrefs.Size = Math.Clamp(viewPrefs.Size, 16, 48);
         SourceInitialized += (_, _) =>
@@ -95,6 +97,7 @@ public partial class MainWindow
             brush.Freeze();
             Resources[StudioColors[i]] = brush;
         }
+        Watermark.Resources["AngelInk"] = Resources["Ink"];
         if (!Busy)
             Record.Background = (Brush)Resources["Accent"];
         if (studioSource != null)
@@ -158,6 +161,15 @@ public partial class MainWindow
             }
         };
         panel.Children.Add(themes);
+        var art = new CheckBox { Content = "ASCII angel", IsChecked = viewPrefs.ShowAngel, Foreground = (Brush)Resources["Ink"], Margin = new Thickness(4, 14, 4, 0) };
+        art.Click += (_, _) =>
+        {
+            viewPrefs.ShowAngel = art.IsChecked == true;
+            Backdrop.Visibility = ShowIf(viewPrefs.ShowAngel);
+            Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
+            SaveViewPrefs();
+        };
+        panel.Children.Add(art);
         var global = new CheckBox { Content = "Global shortcuts", IsChecked = viewPrefs.GlobalKeys, Foreground = (Brush)Resources["Ink"], Margin = new Thickness(4, 16, 4, 6) };
         global.Click += (_, _) => { viewPrefs.GlobalKeys = global.IsChecked == true; RegisterStudioKeys(); global.IsChecked = viewPrefs.GlobalKeys; SaveViewPrefs(); };
         panel.Children.Add(global);

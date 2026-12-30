@@ -8,27 +8,42 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 
 [Install Scribe](#install-scribe) · [First transcript](#first-transcript) · [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting) · [Build from source](#build-from-source)
 
+![Scribe studio with the animated ASCII angel and recording controls](brand/studio.png)
+
+## New in 1.1
+
+- **Phrase replay** — Select a transcript line to jump to its start and see its range on the waveform. Choose **Play phrase** to hear just that section, or click the timestamp to keep playing. Enable **Save audio for replay** before recording or importing.
+- **Library browser** — Open **Manage library** to search speech, annotations and notes. Filter by folder, favorites, saved audio or incomplete sessions. Sort by date, title or duration. Preview a transcript, organize it into a folder, assign tags or protect a copy.
+- **ASCII angel** — The studio draws its wings, halo and orbit lines from text. The wings move gently when Windows animations are enabled. Turn the artwork off under **View → ASCII angel**.
+
+<details>
+<summary>See the library browser</summary>
+
+![Library search, filters and session preview](brand/library.png)
+
+</details>
+
 ## Install Scribe
 
-1. Open [Releases](https://github.com/youssef13-del/scribe/releases) and look for `Scribe-1.0-Offline-Setup.exe` under **Assets**. The source archives require a developer build.
+1. Open [Releases](https://github.com/youssef13-del/scribe/releases) and look for `Scribe-1.1-Offline-Setup.exe` under **Assets**. The source archives require a developer build.
 2. Run the installer and choose **Install and open**. Scribe installs for your Windows account in `%LOCALAPPDATA%\Programs\Scribe`.
 3. Choose **Computer audio** or **Microphone**. You can disconnect from the internet before the first launch.
 
-The 522 MiB installer includes the speech model, inference engine and desktop runtime. No account, GPU or separate model download is required. This build is unsigned. Windows may display a publisher warning.
+The offline installer includes the speech model, inference engine and desktop runtime. No account, GPU or separate model download is required. This build is unsigned. Windows may display a publisher warning.
 
 <details>
-<summary>Verify the 1.0 installer in PowerShell</summary>
+<summary>Verify the 1.1 installer in PowerShell</summary>
 
 Run this command in the folder containing the downloaded file.
 
 ```powershell
-(Get-FileHash .\Scribe-1.0-Offline-Setup.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Scribe-1.1-Offline-Setup.exe -Algorithm SHA256).Hash
 ```
 
 Expected SHA-256 for the published installer
 
 ```text
-7DDC751FD0B881F1A8C3DE7DA57CDC85BF2FB5ECEFC14659B429525A8CE38B42
+D0C99A81565E5E0F0CFA6DE2F826187F100007FFDC2A6FAF07FEA2F6A19BB8D9
 ```
 
 If the values differ, do not run the file. A local rebuild can have a different hash.
@@ -98,7 +113,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.0-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 

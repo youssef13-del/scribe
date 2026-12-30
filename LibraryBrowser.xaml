@@ -1,0 +1,73 @@
+<Window x:Class="Scribe.LibraryBrowser" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Scribe"
+ Title="Scribe · Library" Width="970" Height="638" MinWidth="790" MinHeight="490"
+ WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+ <Window.Resources><BooleanToVisibilityConverter x:Key="Flag"/></Window.Resources>
+ <Grid Background="{DynamicResource Paper}"><Grid Margin="24,18">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,16">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button x:Name="Storage" Content="Storage" Margin="0,0,8,0"/>
+    <Button x:Name="Restore" Content="Restore copy"/>
+   </StackPanel>
+   <TextBlock Text="Library" FontWeight="SemiBold" FontSize="26"/>
+   <TextBlock x:Name="Total" VerticalAlignment="Center" Margin="14,4,0,0" Foreground="{DynamicResource Muted}"/>
+  </DockPanel>
+  <Grid Grid.Row="1" Margin="0,0,0,14">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="150"/><ColumnDefinition Width="160"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+   <Grid><TextBox x:Name="Query" AutomationProperties.Name="Search library"/>
+    <TextBlock x:Name="Hint" IsHitTestVisible="False" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="11,0" TextTrimming="CharacterEllipsis" Text="Search titles, notes or speech"/>
+   </Grid>
+   <ComboBox Grid.Column="1" x:Name="Kind" Margin="8,0,0,0" AutomationProperties.Name="Session type"/>
+   <ComboBox Grid.Column="2" x:Name="Folders" Margin="8,0,0,0" AutomationProperties.Name="Folder"/>
+   <ComboBox Grid.Column="3" x:Name="Order" Margin="8,0,0,0" AutomationProperties.Name="Sort sessions"/>
+  </Grid>
+  <Grid Grid.Row="2">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*"/></Grid.ColumnDefinitions>
+   <ListBox x:Name="Results" Background="Transparent" Foreground="{DynamicResource Ink}" BorderThickness="0"
+     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Sessions">
+    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+      <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="12,10" Margin="0,1,6,1"><ContentPresenter/></Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Selection}"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate></Setter.Value></Setter>
+    </Style></ListBox.ItemContainerStyle>
+    <ListBox.ItemTemplate><DataTemplate>
+     <StackPanel>
+      <DockPanel><TextBlock DockPanel.Dock="Right" Text="★" Foreground="{DynamicResource StarBrush}" Visibility="{Binding Favorite,Converter={StaticResource Flag}}"/>
+       <TextBlock Text="{Binding Title}" FontSize="16" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel>
+      <DockPanel Margin="0,4,0,0"><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="13"/>
+       <TextBlock Text="{Binding Collection}" Margin="14,0,0,0" Foreground="{DynamicResource Link}" TextTrimming="CharacterEllipsis" FontSize="13"/></DockPanel>
+     </StackPanel>
+    </DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+   <StackPanel x:Name="NoResults" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <TextBlock x:Name="Notice" Text="No matching sessions" FontSize="17" Margin="0,0,0,12"/>
+    <Button x:Name="Clear" Content="Clear filters"/>
+   </StackPanel>
+   <Border Grid.Column="1" CornerRadius="8" Background="{DynamicResource Hover}" Margin="12,0,0,0" Padding="19">
+    <Grid>
+     <local:AngelArt x:Name="Emblem" Opacity=".68"/>
+     <DockPanel x:Name="Inspector">
+      <TextBlock x:Name="NameLabel" DockPanel.Dock="Top" FontSize="20" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Details" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,7,0,12"/>
+      <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+       <Button x:Name="Organize" Content="Organize" Margin="0,4,6,0" ToolTip="Edit folder, tags and favorite"/>
+       <Button x:Name="Protect" Content="Protect copy" Margin="0,4,6,0"/>
+      </WrapPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="Excerpt" TextWrapping="Wrap" FontSize="15" LineHeight="23"/></ScrollViewer>
+     </DockPanel>
+    </Grid>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="3" Margin="0,16,0,0">
+   <Button x:Name="OpenSession" DockPanel.Dock="Right" Content="Open session" IsDefault="True" Background="{DynamicResource Accent}" Foreground="White" BorderBrush="Transparent"/>
+   <Button Content="Close" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+   <Button x:Name="More" Content="Sidebar tools" HorizontalAlignment="Left"/>
+  </DockPanel>
+ </Grid>
+ </Grid>
+</Window>

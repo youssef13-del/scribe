@@ -261,6 +261,17 @@ public partial class MainWindow
             }
         }
         geometry.Freeze();
+        if (PhrasePlay.IsEnabled && Timeline.Maximum > 0)
+        {
+            double scale = Wave.ActualWidth / Timeline.Maximum;
+            var range = new System.Windows.Shapes.Rectangle
+            {
+                Width = Math.Max(3,(Timeline.SelectionEnd-Timeline.SelectionStart)*scale),
+                Height = Wave.ActualHeight, Fill = (Brush)Resources["Accent"], Opacity = .22
+            };
+            Canvas.SetLeft(range,Timeline.SelectionStart*scale);
+            Wave.Children.Add(range);
+        }
         Wave.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = (Brush)Resources["Accent"], StrokeThickness = 2, Opacity = .65 });
         Wave.Children.Add(new System.Windows.Shapes.Path { Data = marker, Stroke = Foreground, StrokeThickness = 2 });
         ReplayMarker();

@@ -208,7 +208,7 @@ public partial class MainWindow
             if (dlg.ShowDialog(window) == true)
                 try
                 {
-                    Library.Write(dlg.FileName, $"Scribe 1.0   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
+                    Library.Write(dlg.FileName, $"Scribe 1.1   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
                 }
                 catch (Exception ex) { MessageBox.Show(window, ex.Message, "Diagnostics"); }
         };

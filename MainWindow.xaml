@@ -1,6 +1,7 @@
-<Window x:Class="Scribe.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="StartMotion" TextOptions.TextFormattingMode="Display"
+<Window xmlns:local="clr-namespace:Scribe" x:Class="Scribe.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="StartMotion" TextOptions.TextFormattingMode="Display"
  Title="Scribe  ·  Local transcription" Width="1180" Height="800" MinWidth="820" MinHeight="540" Background="{DynamicResource Paper}" FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource Ink}" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" PreviewKeyDown="Keys" Closing="ClosingWindow" AllowDrop="True" PreviewDragOver="DragFiles" PreviewDragLeave="LeaveFiles" PreviewDrop="OnDrop">
 <Window.Resources>
+ <SolidColorBrush x:Key="AngelInk" Color="#EFF5FF"/>
  <BooleanToVisibilityConverter x:Key="ShowBoolean"/>
  <SolidColorBrush x:Key="Paper" Color="#FFFFFF"/>
  <SolidColorBrush x:Key="Hover" Color="#F3F5FB"/>
@@ -113,7 +114,7 @@
   <StackPanel DockPanel.Dock="Bottom">
    <Border Background="#373B4B" Height="1" Margin="0,12,0,12"/>
 
-   <Button Style="{StaticResource Quiet}" Foreground="#E2E6F5" Click="LibraryToolsClick" Margin="0,0,0,4" HorizontalAlignment="Left" FontSize="13">
+   <Button Style="{StaticResource Quiet}" Foreground="#E2E6F5" Click="ManageLibrary" Margin="0,0,0,4" HorizontalAlignment="Left" FontSize="13">
     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Symbol}" Text="&#xE8B7;"/><TextBlock Text="Manage library"/></StackPanel>
    </Button>
    <Button Style="{StaticResource Quiet}" Foreground="#E2E6F5" Click="SettingsClick" Margin="0,0,0,4" HorizontalAlignment="Left" FontSize="13">
@@ -197,7 +198,7 @@
     <StackPanel Grid.Column="1" Margin="0,0,12,0"><TextBlock Style="{StaticResource Label}" Text="Spoken language" Margin="0,0,0,5"/><TextBlock Text="Automatic" FontSize="15" VerticalAlignment="Center" Margin="0,7,0,0" ToolTip="The spoken language is detected automatically."/></StackPanel>
     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0,2,0">
 
-     <CheckBox x:Name="KeepAudio" Content="Save audio for replay" VerticalContentAlignment="Center" ToolTip="Keeps a local WAV copy in this session"/>
+     <CheckBox x:Name="KeepAudio" Content="Save audio for replay" VerticalContentAlignment="Center" ToolTip="Keep a local WAV to replay selected phrases"/>
     </StackPanel>
    </Grid>
    <TextBlock x:Name="SessionInfo" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
@@ -237,12 +238,26 @@
        </StackPanel>
      </DockPanel></DataTemplate></ListBox.ItemTemplate>
     </ListBox>
-    <Border x:Name="EmptySurface" BorderBrush="{DynamicResource Link}" Margin="1,14,1,8" CornerRadius="10" Background="{DynamicResource Hover}"/>
-    <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center">
-      <Path x:Name="FileGlyph" Stroke="{DynamicResource Link}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" Data="M9,27 H5 Q2,27 2,24 V5 Q2,2 5,2 H19 L27,10 V17 M19,2 V10 H27 M8,15 H17 M8,20 H13 M23,32 V21 M17,27 L23,21 L29,27"/>
+    <local:AngelArt x:Name="Watermark" HorizontalAlignment="Right" Width="225" Margin="0,8,10,8" Visibility="Collapsed" Opacity=".05" IsHitTestVisible="False"/>
+    <Border x:Name="EmptySurface" BorderBrush="{DynamicResource Link}" Margin="1,14,1,8" CornerRadius="10" Background="#0B1425" ClipToBounds="True">
+     <Grid x:Name="Backdrop" IsHitTestVisible="False">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="47*"/><ColumnDefinition Width="53*"/></Grid.ColumnDefinitions>
+      <local:AngelArt Grid.Column="1" Opacity="1" Margin="0,10,4,0"/>
+     </Grid>
+    </Border>
+    <StackPanel x:Name="Empty" VerticalAlignment="Center">
+     <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="HorizontalAlignment" Value="Center"/><Style.Triggers>
+      <MultiDataTrigger><MultiDataTrigger.Conditions>
+       <Condition Binding="{Binding ElementName=Backdrop,Path=Visibility}" Value="Visible"/>
+       <Condition Binding="{Binding ElementName=EmptySurface,Path=Visibility}" Value="Visible"/>
+      </MultiDataTrigger.Conditions>
+       <Setter Property="HorizontalAlignment" Value="Left"/><Setter Property="Margin" Value="26,0,0,0"/><Setter Property="Width" Value="290"/>
+      </MultiDataTrigger>
+     </Style.Triggers></Style></StackPanel.Style>
+      <Path x:Name="FileGlyph" Stroke="#A9CBFF" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" Data="M9,27 H5 Q2,27 2,24 V5 Q2,2 5,2 H19 L27,10 V17 M19,2 V10 H27 M8,15 H17 M8,20 H13 M23,32 V21 M17,27 L23,21 L29,27"/>
       <TextBlock x:Name="EmptyTitle" Text="No transcript yet" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,12,0,5"/>
-      <TextBlock x:Name="EmptyHint" Foreground="{DynamicResource Muted}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="470"/>
-      <Button x:Name="FileAction" Background="{DynamicResource Paper}" Foreground="{DynamicResource Link}" Content="Choose audio or video" Click="ImportClick" Margin="0,16,0,0" Padding="16,9" HorizontalAlignment="Center" ToolTip="Choose audio or video files · Ctrl+O"/>
+      <TextBlock x:Name="EmptyHint" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="470"/>
+      <Button x:Name="FileAction" Background="#D8E9FF" Foreground="#102343" BorderBrush="Transparent" Content="Choose audio or video" Click="ImportClick" Margin="0,16,0,0" Padding="16,9" HorizontalAlignment="Center" ToolTip="Choose audio or video files · Ctrl+O"/>
       <Button x:Name="ResetFilter" Visibility="Collapsed" Content="Clear filters" Click="ClearTranscriptFilters" Margin="0,12,0,0" HorizontalAlignment="Center"/>
     </StackPanel>
    </Grid>
@@ -250,6 +265,7 @@
  </Border>
  <DockPanel x:Name="Playback" Visibility="Collapsed" Grid.Row="3" Margin="0,12,0,0">
   <Button x:Name="Play" Content="Play" MinWidth="85" Click="PlayClick" Padding="8,5"/>
+  <Button x:Name="PhrasePlay" Content="Play phrase" IsEnabled="False" Click="ReplayPhrase" ToolTip="Play just the selected phrase" Margin="6,0,0,0" Padding="9,5"/>
   <TextBlock x:Name="PositionText" Text="00:00:00" VerticalAlignment="Center" Margin="12,0"/>
   <ComboBox x:Name="Speed" Width="83" DockPanel.Dock="Right" SelectionChanged="SpeedChanged"/>
   <Slider x:Name="Timeline" VerticalAlignment="Center" Margin="4,0,14,0" IsMoveToPointEnabled="True" ValueChanged="SeekChanged"/>

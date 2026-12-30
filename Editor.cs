@@ -91,6 +91,16 @@ public partial class MainWindow
         Count.Text = filtered ? $"{visible.Count} of {current.Lines.Count}" : words.ToString("N0") + " words";
         FileGlyph.Visibility = FileAction.Visibility = ShowIf(!Busy && !Saved && !filtered && Engine.Ready);
         EmptySurface.Visibility = ShowIf(!Saved && !Busy && !filtered);
+        if (EmptySurface.Visibility == Visibility.Visible)
+        {
+            EmptyTitle.Foreground = System.Windows.Media.Brushes.White;
+            EmptyHint.Foreground = (System.Windows.Media.Brush)Resources["AngelInk"];
+        }
+        else
+        {
+            EmptyTitle.SetResourceReference(ForegroundProperty,"Ink");
+            EmptyHint.SetResourceReference(ForegroundProperty,"Muted");
+        }
         ResetFilter.Visibility = ShowIf(filtered);
         TranscriptTools.Visibility = ShowIf(filtered || current.Lines.Count > 0);
         Count.Visibility = ShowIf(current.Lines.Count > 0);
@@ -98,7 +108,7 @@ public partial class MainWindow
         EmptyTitle.Text = filtered ? "No matching lines" : job != null ? (importing ? "Transcribing file" : "Listening for speech") : Saved ? "No speech detected" : "Drop a recording here";
         EmptyHint.Text = filtered ? "Try another search or turn off the star filter." : job != null ? "Waiting for the first phrase." :
             Saved ? "Check your audio source and recording level." : Engine.Ready ?
-            "Import a file, or choose a live source below and press Record." : "Reinstall Scribe to restore local transcription.";
+            "Import a file, or choose a live source and press Record." : "Reinstall Scribe to restore local transcription.";
         Export.IsEnabled = Saved;
         Edit.IsEnabled = Lines.SelectedItem != null;
         Copy.IsEnabled = visible.Count > 0;
@@ -117,8 +127,27 @@ public partial class MainWindow
     }
     void LineSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (!loading)
-            Edit.IsEnabled = Lines.SelectedItem != null;
+        if (loading) return;
+        Edit.IsEnabled = Lines.SelectedItem != null;
+        var line = Lines.SelectedItem as Line;
+        bool replay = Playback.Visibility == Visibility.Visible && !Busy;
+        PhrasePlay.IsEnabled = replay && line != null && line.End > line.Start && line.Start < Timeline.Maximum;
+        if (!replay)
+        {
+            if (Saved && !Busy && line != null) Status.Text = $"{line.Time} – {Session.Clock(line.End)}   ·   Audio was not saved for this session.";
+            return;
+        }
+        if (phraseClock.IsEnabled) PauseReplay();
+        Timeline.IsSelectionRangeEnabled = PhrasePlay.IsEnabled;
+        if (line != null)
+        {
+            Timeline.SelectionStart = 0;
+            Timeline.SelectionEnd = Math.Clamp(line.End,0,Timeline.Maximum);
+            Timeline.SelectionStart = Math.Clamp(line.Start,0,Timeline.SelectionEnd);
+            Timeline.Value = Timeline.SelectionStart;
+            PhrasePlay.ToolTip = $"{line.Time} – {Session.Clock(line.End)}";
+        }
+        PaintReplayWave();
     }
     void StarsClick(object sender, RoutedEventArgs e)
     {
@@ -298,13 +327,47 @@ public partial class MainWindow
         sessions.Remove(current);
         LoadSession(new());
     }
+    readonly System.Windows.Threading.DispatcherTimer phraseClock = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    double phraseEnd;
+
+    void StopPhrase()
+    {
+        phraseClock.Stop();
+        phraseClock.Tick -= CheckPhrase;
+        if (PhrasePlay != null) PhrasePlay.Content = "Play phrase";
+    }
+    void PauseReplay()
+    {
+        StopPhrase();
+        player.Pause();
+        playing = false;
+        Play.Content = "Play";
+    }
+    void CheckPhrase(object? sender, EventArgs args)
+    {
+        if (player.Position.TotalMilliseconds < phraseEnd) return;
+        PauseReplay();
+        Timeline.Value = phraseEnd;
+    }
+    void ReplayPhrase(object sender, RoutedEventArgs e)
+    {
+        if (phraseClock.IsEnabled) { PauseReplay(); return; }
+        if (!PhrasePlay.IsEnabled || Lines.SelectedItem is not Line line || Busy) return;
+        Timeline.Value = line.Start;
+        player.Position = TimeSpan.FromMilliseconds(Timeline.Value);
+        phraseEnd = Math.Min(line.End,Timeline.Maximum);
+        player.Play();
+        playing = true;
+        Play.Content = "Pause";
+        PhrasePlay.Content = "Stop phrase";
+        phraseClock.Tick += CheckPhrase;
+        phraseClock.Start();
+    }
     void PlayClick(object sender, RoutedEventArgs e)
     {
         if (playing)
         {
-            player.Pause();
-            playing = false;
-            Play.Content = "Play";
+            PauseReplay();
         }
         else
         {
@@ -326,6 +389,8 @@ public partial class MainWindow
     }
     void PlayLine(Line line)
     {
+        StopPhrase();
+        Lines.SelectedItem = line;
         Timeline.Value = line.Start;
         if (!playing)
             PlayClick(Play, new RoutedEventArgs());
@@ -337,7 +402,10 @@ public partial class MainWindow
         ReplayMarker();
         PositionText.Text = Session.Clock((int)e.NewValue);
         if (!ticking)
+        {
+            if (phraseClock.IsEnabled) PauseReplay();
             player.Position = TimeSpan.FromMilliseconds(e.NewValue);
+        }
     }
     void SetSpeed()
     {

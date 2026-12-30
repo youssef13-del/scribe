@@ -62,8 +62,8 @@ public partial class MainWindow : Window
         Speed.ItemsSource = new[] { "0.75×", "1×", "1.25×", "1.5×", "2×" };
         Speed.SelectedIndex = 1;
         sessions = Library.Load(root, out var damaged);
-        player.MediaEnded += (_, _) => { player.Stop(); playing = false; Play.Content = "Play"; Timeline.Value = 0; };
-        player.MediaFailed += (_, e) => { playing = false; Play.Content = "Play"; Status.Text = "Playback unavailable. " + e.ErrorException.Message; };
+        player.MediaEnded += (_, _) => { StopPhrase(); player.Stop(); playing = false; Play.Content = "Play"; Timeline.Value = 0; };
+        player.MediaFailed += (_, e) => { StopPhrase(); playing = false; Play.Content = "Play"; Status.Text = "Playback unavailable. " + e.ErrorException.Message; };
         timer.Tick += Tick;
         debounce.Tick += (_, _) => { debounce.Stop(); if (Save()) RefreshHistory(); };
         timer.Start();
@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Fade((FrameworkElement)Content);
         if (storage == null)
             Loaded += (_, _) => warmup ??= WarmUp();
-        Closed += (_, _) => { timer.Stop(); debounce.Stop(); player.Close(); closed = true; standby?.Dispose(); standby = null; };
+        Closed += (_, _) => { timer.Stop(); StopPhrase(); debounce.Stop(); player.Close(); closed = true; standby?.Dispose(); standby = null; };
         AddHandler(Button.PreviewMouseDownEvent, new MouseButtonEventHandler(PressMotion), true);
 
         StudioInit();
@@ -185,9 +185,7 @@ public partial class MainWindow : Window
         loading = true;
         var q = Filter.Text.Trim();
         FilterHint.Visibility = ShowIf(Filter.Text.Length == 0);
-        var list = FilterLibrary(sessions).Where(s => s.Tags.Contains(q, StringComparison.CurrentCultureIgnoreCase) || s.Collection.Contains(q, StringComparison.CurrentCultureIgnoreCase) || s.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
-            s.Notes.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
-            s.Lines.Any(l => l.Annotation.Contains(q, StringComparison.CurrentCultureIgnoreCase) || l.Display.Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
+        var list = FilterLibrary(sessions).Where(s => LibraryBrowser.Matches(s,q)).ToList();
         History.ItemsSource = list;
         History.SelectedItem = current;
         EmptyHistory.Visibility = ShowIf(list.Count == 0);
@@ -218,6 +216,10 @@ public partial class MainWindow : Window
         loading = true;
         debounce.Stop();
         dirty = false;
+        StopPhrase();
+        Timeline.IsSelectionRangeEnabled = false;
+        Lines.SelectedItem = null;
+        PhrasePlay.IsEnabled = false;
         player.Close();
         playing = false;
         Play.Content = "Play";
@@ -251,6 +253,7 @@ public partial class MainWindow : Window
     }
     void RefreshControls()
     {
+        Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
         New.IsEnabled = Import.IsEnabled = History.IsEnabled = Filter.IsEnabled = !Busy;
         if (job == null || !importing)
             FileProgress.Visibility = Visibility.Collapsed;

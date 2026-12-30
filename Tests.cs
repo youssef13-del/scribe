@@ -365,9 +365,9 @@ internal static class Tests
             EditorDocuments.Write(pdf, "pdf", s);
             Check(File.ReadAllBytes(pdf).AsSpan().StartsWith("%PDF-"u8), "PDF export");
             var win = new MainWindow(root);
-            void Render(string filename, int width, int height)
+            void Render(string filename, int width, int height, Window? target = null)
             {
-                var content = (FrameworkElement)win.Content;
+                var content = (FrameworkElement)(target ?? win).Content;
                 content.Measure(new Size(width, height));
                 content.Arrange(new Rect(0, 0, width, height));
                 content.UpdateLayout();
@@ -384,7 +384,21 @@ internal static class Tests
             Check(win.FileAction.ActualWidth>100 && win.Record.ActualWidth>=140,"compact studio controls fit");
             if (Engine.Ready)
                 Check(win.FileAction.Visibility == Visibility.Visible, "direct audio and video import action");
+            var browser = new LibraryBrowser(win, [s, new Session { Title = "Draft" }], s, true);
+            Render("library", 930, 580, browser);
+            browser.Kind.SelectedIndex = 1;
+            Check(browser.Results.Items.Count == 1 && browser.Selected == s, "favorite library filter");
+            browser.Query.Text = "no matches here";
+            browser.Refresh();
+            Check(!browser.OpenSession.IsEnabled && browser.NoResults.Visibility == Visibility.Visible, "empty library search");
+            browser.Query.Text = "review this line";
+            browser.Refresh();
+            Check(browser.Selected == s, "library annotation search");
+            browser.Close();
             win.LoadSession(s);
+            win.Lines.SelectedIndex = 1;
+            Check(win.PhrasePlay.IsEnabled && win.Timeline.Value == s.Lines[1].Start &&
+                win.Timeline.SelectionEnd == s.Lines[1].End, "phrase selection links audio range");
             Render("editor", 1004, 671);
             win.Find.Text = "missing phrase";
             Check(win.ResetFilter.Visibility == Visibility.Visible && win.Lines.Items.Count == 0, "filter recovery available");
