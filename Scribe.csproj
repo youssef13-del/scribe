@@ -8,10 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>
     <AppHostRelativeDotNet>runtime</AppHostRelativeDotNet>
-    <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;engine/**;vibe-engine/**;nano-engine/**;Installer/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;engine/**;vibe-engine/**;nano-engine/**;translator-engine/**;Installer/**</DefaultItemExcludes>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Scribe.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.0.0</Version>
     <Product>Scribe</Product>
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -20,6 +20,9 @@
     <RepositoryUrl>https://github.com/youssef13-del/scribe</RepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Angel.tones" LogicalName="Scribe.Angel.tones"/>
+    <EmbeddedResource Include="Gallery\*.tones" LogicalName="Scribe.Gallery.%(Filename).tones"/>
+    <Content Include="translator-engine\encoder.onnx;translator-engine\decoder.onnx;translator-engine\tokenizer.json;translator-engine\NOTICES.txt;translator-engine\SHA256SUMS.txt;translator-engine\Apache-2.0.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Reference Include="Microsoft.ML.OnnxRuntime" HintPath="nano-engine\Microsoft.ML.OnnxRuntime.dll" Private="true"/>
     <Content Include="nano-engine\onnxruntime*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="nano-engine\cohere-transcribe-2-nano.int8.onnx" Link="engine\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>

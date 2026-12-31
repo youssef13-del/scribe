@@ -3,14 +3,15 @@
  Title="Scribe · Library" Width="970" Height="638" MinWidth="790" MinHeight="490"
  WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
  <Window.Resources><BooleanToVisibilityConverter x:Key="Flag"/></Window.Resources>
- <Grid Background="{DynamicResource Paper}"><Grid Margin="24,18">
+ <Grid Background="{DynamicResource Paper}"><Grid x:Name="Body" Margin="24,18">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,16">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button x:Name="TrashView" Content="Trash" Margin="0,0,8,0" ToolTip="Restore or permanently delete sessions"/>
     <Button x:Name="Storage" Content="Storage" Margin="0,0,8,0"/>
     <Button x:Name="Restore" Content="Restore copy"/>
    </StackPanel>
-   <TextBlock Text="Library" FontWeight="SemiBold" FontSize="26"/>
+   <TextBlock x:Name="Heading" Text="Library" FontWeight="SemiBold" FontSize="26"/>
    <TextBlock x:Name="Total" VerticalAlignment="Center" Margin="14,4,0,0" Foreground="{DynamicResource Muted}"/>
   </DockPanel>
   <Grid Grid.Row="1" Margin="0,0,0,14">
@@ -24,12 +25,19 @@
   </Grid>
   <Grid Grid.Row="2">
    <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*"/></Grid.ColumnDefinitions>
-   <ListBox x:Name="Results" Background="Transparent" Foreground="{DynamicResource Ink}" BorderThickness="0"
+   <ListBox x:Name="Results" SelectionMode="Extended" Background="Transparent" Foreground="{DynamicResource Ink}" BorderThickness="0"
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Sessions">
     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-      <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="12,10" Margin="0,1,6,1"><ContentPresenter/></Border>
+      <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="12,10" Margin="0,1,6,1"><DockPanel>
+       <Border x:Name="Box" Visibility="Collapsed" VerticalAlignment="Center" BorderBrush="{DynamicResource Muted}" BorderThickness="1" Width="18" Height="18" CornerRadius="4" Margin="0,0,12,0">
+        <Path x:Name="Tick" Stroke="White" StrokeThickness="1.8" Data="M 1,5 L 4,8 L 11,1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+       </Border>
+       <ContentPresenter/>
+      </DockPanel></Border>
       <ControlTemplate.Triggers>
+       <DataTrigger Binding="{Binding SelectionMode,RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Multiple"><Setter TargetName="Box" Property="Visibility" Value="Visible"/></DataTrigger>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Selection}"/></Trigger>
       </ControlTemplate.Triggers>
@@ -54,7 +62,7 @@
      <DockPanel x:Name="Inspector">
       <TextBlock x:Name="NameLabel" DockPanel.Dock="Top" FontSize="20" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
       <TextBlock x:Name="Details" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,7,0,12"/>
-      <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <WrapPanel x:Name="PreviewActions" DockPanel.Dock="Bottom" Margin="0,12,0,0">
        <Button x:Name="Organize" Content="Organize" Margin="0,4,6,0" ToolTip="Edit folder, tags and favorite"/>
        <Button x:Name="Protect" Content="Protect copy" Margin="0,4,6,0"/>
       </WrapPanel>
@@ -63,11 +71,18 @@
     </Grid>
    </Border>
   </Grid>
-  <DockPanel Grid.Row="3" Margin="0,16,0,0">
+  <StackPanel Grid.Row="3" Margin="0,10,0,0">
+   <TextBlock x:Name="ActionStatus" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
+   <DockPanel LastChildFill="False">
+   <Button x:Name="Purge" DockPanel.Dock="Right" Visibility="Collapsed" Content="Delete forever" Margin="8,0,0,0" Background="#A12841" Foreground="White" BorderBrush="Transparent" ToolTip="Permanently delete selected sessions (Delete)"/>
+   <Button x:Name="Transfer" DockPanel.Dock="Right" Visibility="Collapsed" Content="Move to Trash" Margin="8,0,0,0" Padding="10,8"/>
    <Button x:Name="OpenSession" DockPanel.Dock="Right" Content="Open session" IsDefault="True" Background="{DynamicResource Accent}" Foreground="White" BorderBrush="Transparent"/>
-   <Button Content="Close" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
-   <Button x:Name="More" Content="Sidebar tools" HorizontalAlignment="Left"/>
-  </DockPanel>
+   <Button x:Name="Dismiss" Content="Close" IsCancel="True" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+   <Button x:Name="SelectMode" Content="Select" DockPanel.Dock="Left" Margin="0,0,8,0" ToolTip="Select multiple sessions"/>
+   <Button x:Name="SelectAllShown" Content="Select all" DockPanel.Dock="Left" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Select only currently visible sessions (Ctrl+A)"/>
+   <Button x:Name="More" Content="More tools" DockPanel.Dock="Left" Margin="0,0,12,0"/>
+   </DockPanel>
+  </StackPanel>
  </Grid>
  </Grid>
 </Window>

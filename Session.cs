@@ -6,6 +6,7 @@ public record Cue(int Start, int End, string Text);
 
 public record Line(int Start, int End, string Text, string Speaker = "", bool Star = false)
 {
+    [JsonIgnore] public TranslationDisplay Rendering => TranslationDisplay.For(this);
     public bool Highlight
     {
         get; init;
@@ -37,6 +38,8 @@ public class Session
     {
         get; set;
     }
+    public string TargetLanguage { get; set; } = "en";
+    public Dictionary<int, TranslatedPhrase> Translations { get; set; } = new();
     public string Notes { get; set; } = "";
     // A parseable but truncated snapshot without Lines must not hide the backup.
     [JsonRequired] public List<Line> Lines { get; set; } = new();
@@ -54,7 +57,7 @@ public class Session
     [JsonIgnore]
     public string Detail => Created.ToString("dd MMM  HH:mm") + "    ·    " +
         (Complete ? Clock(Duration) : "Partial");
-    public static string Clock(int ms) => TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss");
+    public static string Clock(int ms) { var time = TimeSpan.FromMilliseconds(Math.Max(0,ms)); return $"{(int)time.TotalHours:D2}:{time.Minutes:D2}:{time.Seconds:D2}"; }
     static string Stamp(int ms, bool srt) => Clock(ms) + (srt ? "," : ".") + (ms % 1000).ToString("000");
     public string Export(string format)
     {
@@ -95,6 +98,8 @@ public static class Library
             || session.Lines.Any(line => line is not { Text: not null, Speaker: not null, Annotation: not null, Start: >= 0 }
                 || line.End <= line.Start))
             throw new InvalidDataException("Invalid session data.");
+        session.Translations ??= new();
+        session.TargetLanguage ??= "en";
         session.Tags ??= "";
         session.Collection ??= "";
         if (session.Lines.Count > 0)

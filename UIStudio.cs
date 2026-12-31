@@ -17,6 +17,10 @@ public partial class MainWindow
         {
             get; set;
         }
+        public string[]? Palette { get; set; }
+        public AngelMotion Motion { get; set; } = new();
+        public string Artwork { get; set; } = "angel";
+        public bool MiniOnMinimize { get; set; } = true;
         public bool ShowAngel { get; set; } = true;
         public bool Pin { get; set; } = true;
         public double Alpha { get; set; } = .9;
@@ -34,7 +38,11 @@ public partial class MainWindow
     {
         // Keep appearance separate from the session store. Tests use a temporary store.
         if (root != Library.Root)
+        {
+            viewPrefs.Theme = "Light";
+            ApplyStudioTheme();
             return;
+        }
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(StyleKey);
@@ -47,6 +55,11 @@ public partial class MainWindow
         Backdrop.Visibility = ShowIf(viewPrefs.ShowAngel);
         viewPrefs.Alpha = Math.Clamp(viewPrefs.Alpha, .15, 1);
         viewPrefs.Size = Math.Clamp(viewPrefs.Size, 16, 48);
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && viewPrefs.MiniOnMinimize && !compactMode && !closed)
+                _ = Dispatcher.InvokeAsync(() => { if (!closed && IsVisible && WindowState == WindowState.Minimized && !compactMode) ShowCaptions(true); });
+        };
         SourceInitialized += (_, _) =>
         {
             studioSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
@@ -88,16 +101,9 @@ public partial class MainWindow
             }
             catch (Exception) { dark = false; }
         }
-        var colors = dark
-           ? new[] { "#17191F", "#F3F4F8", "#B4BACE", "#393E4E", "#242936", "#293D5E", "#A6C7FF", "#594721", "#FFD787", "#285FC6" }
-           : new[] { "#FFFFFF", "#20232F", "#525F74", "#E2E4ED", "#F3F5FB", "#E5EDFF", "#2057C9", "#FFF2BD", "#875600", "#2057C9" };
-        for (int i = 0; i < colors.Length; i++)
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
-            brush.Freeze();
-            Resources[StudioColors[i]] = brush;
-        }
-        Watermark.Resources["AngelInk"] = Resources["Ink"];
+        ApplyPalette(dark);
+        Resources["AngelMotion"] = viewPrefs.Motion ?? new AngelMotion();
+        Resources["SelectedArtwork"] = ArtCatalog.Normalize(viewPrefs.Artwork);
         if (!Busy)
             Record.Background = (Brush)Resources["Accent"];
         if (studioSource != null)
@@ -108,6 +114,8 @@ public partial class MainWindow
     }
     internal void ThemeDialog(Window dialog)
     {
+        dialog.Resources["AngelMotion"] = Resources["AngelMotion"];
+        dialog.Resources["SelectedArtwork"] = Resources["SelectedArtwork"];
         foreach (var key in StudioColors)
             dialog.Resources[key] = Resources[key];
         dialog.Background = (Brush)Resources["Paper"];
@@ -144,7 +152,10 @@ public partial class MainWindow
             panel.Children.Add(btn);
         }
         panel.Resources = Resources;
-        Command("Compact recorder", () => ShowCaptions(true));
+        Command("Mini recorder", () => ShowCaptions(true));
+        var mini = new CheckBox { Content="Mini recorder on minimize", IsChecked=viewPrefs.MiniOnMinimize, Foreground=(Brush)Resources["Ink"], Margin=new Thickness(4,6,4,6) };
+        mini.Click += (_,_)=>{viewPrefs.MiniOnMinimize=mini.IsChecked==true;SaveViewPrefs();};
+        panel.Children.Add(mini);
         Command(Topmost ? "Unpin main window" : "Keep main window on top", () => Topmost = !Topmost);
         Command(shelfHidden ? "Show library" : "Hide library", () => ToggleShelf(ShelfButton, new RoutedEventArgs()));
         panel.Children.Add(new Separator { Margin = new Thickness(0, 6, 0, 6) });
@@ -161,12 +172,16 @@ public partial class MainWindow
             }
         };
         panel.Children.Add(themes);
-        var art = new CheckBox { Content = "ASCII angel", IsChecked = viewPrefs.ShowAngel, Foreground = (Brush)Resources["Ink"], Margin = new Thickness(4, 14, 4, 0) };
+        Command("Customize colors...", () => ColorEditor().ShowDialog());
+        Command("ASCII artwork gallery...", () => ArtworkGallery().ShowDialog());
+        Command("Artwork animation...", () => AnimationEditor().ShowDialog());
+        var art = new CheckBox { Content = "Show ASCII artwork", IsChecked = viewPrefs.ShowAngel, Foreground = (Brush)Resources["Ink"], Margin = new Thickness(4, 14, 4, 0) };
         art.Click += (_, _) =>
         {
             viewPrefs.ShowAngel = art.IsChecked == true;
             Backdrop.Visibility = ShowIf(viewPrefs.ShowAngel);
             Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
+            LiveAngelBox.Visibility = ShowIf(viewPrefs.ShowAngel && job != null);
             SaveViewPrefs();
         };
         panel.Children.Add(art);
@@ -285,6 +300,7 @@ public partial class MainWindow
         if (compact)
         {
             compactMode = true;
+            captions?.SetCompact();
             Hide();
         }
     }

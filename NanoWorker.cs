@@ -9,9 +9,14 @@ static class NanoWorker
     {
         readonly Dictionary<int, string> words = new();
         readonly HashSet<int> skip = new();
-        public long[] Prompt
+        readonly long[] prompt;
+        readonly long[] languageTokens;
+        public long[] SelectPrompt(byte index)
         {
-            get;
+            if (index >= languageTokens.Length)
+                throw new InvalidDataException("Invalid spoken language.");
+            prompt[^1] = languageTokens[index];
+            return prompt;
         }
         public Vocabulary(string json)
         {
@@ -27,8 +32,10 @@ static class NanoWorker
                     skip.Add(id);
             }
             var ids = words.ToDictionary(p => p.Value, p => (long)p.Key);
-            Prompt = new[] { "\u2581", "<|startofcontext|>", "<|startoftranscript|>", "<|pnc|>", "<|verbatim|>", "<|unklang|>" }
+            prompt = new[] { "\u2581", "<|startofcontext|>", "<|startoftranscript|>", "<|pnc|>", "<|verbatim|>", "<|unklang|>" }
                 .Select(s => ids[s]).ToArray();
+            languageTokens = Engine.SpokenLanguages
+                .Select(code => ids[code == "auto" ? "<|unklang|>" : $"<|{code}|>"]).ToArray();
         }
         public string Decode(IEnumerable<long> tokens)
         {
@@ -76,12 +83,13 @@ static class NanoWorker
             options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
             using var session = new InferenceSession(Path.Combine(AppContext.BaseDirectory, "engine", Engine.Model), options);
             var vocab = new Vocabulary(session.ModelMetadata.CustomMetadataMap["tokenizer"]);
-            using var prompt = OrtValue.CreateTensorValueFromMemory(vocab.Prompt, new long[] { 1, vocab.Prompt.Length });
             using var run = new RunOptions();
             using var input = new BinaryReader(Console.OpenStandardInput());
             using var output = new BinaryWriter(Console.OpenStandardOutput());
-            output.Write("NAN1"u8);
+            output.Write("NAN2"u8);
             output.Flush();
+            var tokens = vocab.SelectPrompt(input.ReadByte());
+            using var prompt = OrtValue.CreateTensorValueFromMemory(tokens, new long[] { 1, tokens.Length });
             while (true)
             {
                 int count = input.ReadInt32();

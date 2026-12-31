@@ -10,22 +10,33 @@ namespace Scribe;
 
 public partial class MainWindow
 {
-    sealed class CaptionSurface : Window
+    internal sealed class CaptionSurface : Window
     {
         readonly MainWindow studio;
         readonly Border panel = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10) };
         readonly TextBlock words = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(5, 3, 5, 5) };
+        readonly TextBlock translatedWords = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, Margin = new Thickness(5,4,5,8), Visibility=Visibility.Collapsed };
+        readonly TextBlock translationLabel = new() { Foreground=Brushes.LightGray, FontSize=12, Margin=new Thickness(5,4,5,0), Visibility=Visibility.Collapsed };
         readonly TextBlock time = new() { FontFamily = new FontFamily("Consolas"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White, Margin = new Thickness(5, 0, 8, 0) };
         readonly ScrollViewer view = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        readonly AngelArt miniArt = new() { Width=108, Margin=new Thickness(4),Visibility=Visibility.Collapsed };
+        readonly Border artBox = new() { CornerRadius=new CornerRadius(5), Margin=new Thickness(7,0,0,0), Visibility=Visibility.Collapsed };
+        bool mini;
+        internal bool IsMini => mini;
+        internal Visibility MiniArtworkVisibility => miniArt.Visibility;
         readonly Button pause, record;
         readonly Button pin;
         readonly Slider alpha = new() { Minimum = .15, Maximum = 1, Width = 64, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Background opacity" };
         void Paint()
         {
             var prefs = studio.viewPrefs;
-            panel.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(prefs.Alpha * 255), 18, 28, 48));
+            var stage = ((SolidColorBrush)studio.Resources["Stage"]).Color;
+            panel.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(prefs.Alpha * 255),stage.R,stage.G,stage.B));
+            words.Foreground=translatedWords.Foreground=time.Foreground=(Brush)studio.Resources["StageText"];
+            translationLabel.Foreground=(Brush)studio.Resources["StageText"];
             words.FontSize = prefs.Size;
             words.LineHeight = prefs.Size * 1.35;
+            translatedWords.FontSize = Math.Max(16,prefs.Size*.84);
             Topmost = prefs.Pin;
             pin.Content = Topmost ? "Unpin" : "Pin";
         }
@@ -91,8 +102,17 @@ public partial class MainWindow
             var details = new TextBlock { Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
             details.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Text") { Source = studio.State });
             buttons.Children.Add(details);
-            view.Content = words;
-            outer.Children.Add(view);
+            var captionText = new StackPanel();
+            captionText.Children.Add(words);
+            captionText.Children.Add(translationLabel);
+            captionText.Children.Add(translatedWords);
+            view.Content = captionText;
+            var body = new DockPanel();
+            DockPanel.SetDock(artBox,Dock.Right);
+            artBox.Child=miniArt;
+            body.Children.Add(artBox);
+            body.Children.Add(view);
+            outer.Children.Add(body);
             panel.Child = outer;
             var layout = new Grid();
             layout.Children.Add(panel);
@@ -115,8 +135,29 @@ public partial class MainWindow
             if (SystemParameters.ClientAreaAnimation)
                 panel.BeginAnimation(OpacityProperty, Ease(0, 1, 155));
         }
+        internal void SetCompact()
+        {
+            if (mini) return;
+            mini=true;
+            Title="Scribe mini recorder";
+            var area=SystemParameters.WorkArea;
+            Width=Math.Min(580,area.Width);
+            Height=Math.Min(245,area.Height);
+            Left=Math.Max(area.Left,area.Right-Width-18);
+            Top=Math.Max(area.Top,area.Bottom-Height-18);
+            Update();
+        }
         public void Update()
         {
+            var showArt = mini && studio.viewPrefs.ShowAngel;
+            artBox.Visibility=miniArt.Visibility=ShowIf(showArt);
+            if(showArt)
+            {
+                if(miniArt.Artwork != ArtCatalog.Normalize(studio.viewPrefs.Artwork)) miniArt.Artwork=ArtCatalog.Normalize(studio.viewPrefs.Artwork);
+                if(miniArt.Motion != studio.viewPrefs.Motion) miniArt.Motion=studio.viewPrefs.Motion ?? new AngelMotion();
+                if(!ReferenceEquals(miniArt.Resources["AngelInk"],studio.Resources["AngelInk"])) miniArt.Resources["AngelInk"]=studio.Resources["AngelInk"];
+                miniArt.SetAudio(studio.job == null || studio.job.Paused ? 0 : studio.levels[^1]);
+            }
             var runner = studio.job;
             string duration = studio.Timer.Text;
             if (time.Text != duration)
@@ -132,11 +173,35 @@ public partial class MainWindow
             string next = preview.Length > 0 ? (final.Length == 0 ? preview : final + "\n" + preview) : final;
             if (next.Length == 0)
                 next = runner == null ? (studio.SourceBox.SelectedIndex == 1 ? "Microphone" : "Computer audio") : "Listening…";
-            if (words.Text == next)
-                return;
-            words.Text = next;
-
-            view.ScrollToEnd();
+            bool changed = words.Text != next;
+            if (changed) words.Text = next;
+            string translated = "", label = "";
+            if (studio.current.Translate && entries.Count > 0)
+            {
+                int i = Math.Min(entries.Count-1,studio.nextTranslation-1);
+                // Prefer the latest phrase if it was loaded from the saved cache.
+                if (studio.current.Translations.ContainsKey(entries.Count-1)) i = entries.Count-1;
+                for (int attempts = 0; i >= 0 && attempts < 64; i--, attempts++)
+                {
+                    var line = entries[i];
+                    if (!studio.current.Translations.TryGetValue(i,out var value) || value.Source != line.Text) continue;
+                    translated = value.Text;
+                    translatedWords.FlowDirection = line.Rendering.Direction;
+                    label = $"{SpeechName(studio.current.TargetLanguage)} · {line.Time}";
+                    if (i < entries.Count-1) label += " · catching up";
+                    break;
+                }
+                if (label.Length == 0) label = studio.translationFailed ? "Translation paused" : "Translating locally...";
+            }
+            if (translationLabel.Text != label || translatedWords.Text != translated)
+            {
+                translationLabel.Text=label;
+                translatedWords.Text=translated;
+                changed=true;
+            }
+            translationLabel.Visibility=ShowIf(label.Length>0);
+            translatedWords.Visibility=ShowIf(translated.Length>0);
+            if (changed) view.ScrollToEnd();
         }
     }
 }

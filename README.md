@@ -10,45 +10,53 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 
 ![Scribe studio with the animated ASCII angel and recording controls](brand/studio.png)
 
-## New in 1.1
+## Features
 
-- **Phrase replay** — Select a transcript line to jump to its start and see its range on the waveform. Choose **Play phrase** to hear just that section, or click the timestamp to keep playing. Enable **Save audio for replay** before recording or importing.
-- **Library browser** — Open **Manage library** to search speech, annotations and notes. Filter by folder, favorites, saved audio or incomplete sessions. Sort by date, title or duration. Preview a transcript, organize it into a folder, assign tags or protect a copy.
-- **ASCII angel** — The studio draws its wings, halo and orbit lines from text. The wings move gently when Windows animations are enabled. Turn the artwork off under **View → ASCII angel**.
+- Live microphone and computer-audio transcription, plus batch audio and video imports.
+- A searchable library with folders, favorites, tags, preview, bulk selection, Trash, restore and permanent deletion. Name sessions before recording.
+- Timestamped phrase replay, editable transcripts, search, bilingual exports and subtitle formats.
+- Automatic speech-language detection or manual selection; optional offline translation to 100 target languages.
+- A configurable compact recorder opens when minimizing the studio. It stays visible with live captions, recording controls, audio activity and the selected artwork. Disable automatic mini mode in the View menu.
+- Eleven original ASCII artworks with subject-specific movement, customizable palettes and motion controls. Motion respects system animation preferences.
+
+## Animated ASCII gallery
+
+| Artwork | Motion |
+| --- | --- |
+| Seraph | Wing folds, breathing, drifting hair and halo |
+| Moth | Flapping and folding wings |
+| Raven | Wing strokes and body movement |
+| Eclipse | Pulsing corona |
+| Kitsune | Mask tilt and trailing ornaments |
+| Rose | Stem and petal sway |
+| Koi | Swimming and turning |
+| Jellyfish | Bell contraction and trailing tendrils |
+| Hourglass | Falling sand |
+| Eye | Closing and reopening eyelids |
+| Serpent | Undulating body and tail |
+
+Use **View > ASCII artwork gallery** to select a design. Set colors and intensity, adjust animation speed, or turn motion off entirely.
+
+![ASCII artwork gallery](brand/gallery.png)
 
 <details>
-<summary>See the library browser</summary>
+<summary>See the library and compact recorder</summary>
 
 ![Library search, filters and session preview](brand/library.png)
+
+![Compact recorder with artwork and captions](brand/mini.png)
 
 </details>
 
 ## Install Scribe
 
-1. Open [Releases](https://github.com/youssef13-del/scribe/releases) and look for `Scribe-1.1-Offline-Setup.exe` under **Assets**. The source archives require a developer build.
+1. From [GitHub releases](https://github.com/youssef13-del/scribe/releases/latest), obtain the `Scribe-1.0.0-Offline-Setup.exe` installer.
 2. Run the installer and choose **Install and open**. Scribe installs for your Windows account in `%LOCALAPPDATA%\Programs\Scribe`.
 3. Choose **Computer audio** or **Microphone**. You can disconnect from the internet before the first launch.
 
-The offline installer includes the speech model, inference engine and desktop runtime. No account, GPU or separate model download is required. This build is unsigned. Windows may display a publisher warning.
+The offline installer includes the speech and translation models, inference engines and desktop runtime. No account, GPU or separate model download is required. This build is unsigned. Windows may display a publisher warning.
 
-<details>
-<summary>Verify the 1.1 installer in PowerShell</summary>
 
-Run this command in the folder containing the downloaded file.
-
-```powershell
-(Get-FileHash .\Scribe-1.1-Offline-Setup.exe -Algorithm SHA256).Hash
-```
-
-Expected SHA-256 for the published installer
-
-```text
-D0C99A81565E5E0F0CFA6DE2F826187F100007FFDC2A6FAF07FEA2F6A19BB8D9
-```
-
-If the values differ, do not run the file. A local rebuild can have a different hash.
-
-</details>
 
 ## First transcript
 
@@ -82,7 +90,7 @@ If the values differ, do not run the file. A local rebuild can have a different 
 
 Scribe automatically detects Arabic, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Mandarin, Polish, Portuguese, Spanish and Vietnamese.
 
-One local model handles live speech and imports. Scribe adjusts for level, noise and speech rate. Drafts wait for agreement between recognition passes, so latency varies with CPU load and the audio itself. Timing is per phrase. Scribe does not translate or automatically identify speakers.
+One local model handles live speech and imports. Scribe adjusts for level, noise and speech rate. Drafts wait for agreement between recognition passes, so latency varies with CPU load and the audio itself. Timing is per phrase. Scribe does not automatically identify speakers.
 
 Review names, numbers and subtitle timing before sharing. Overlapping voices, singing, music, echo, clipping and extreme speeds can cause missing or incorrect words. A clearer original recording usually helps more than replaying a compressed copy.
 
@@ -113,7 +121,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.0.0-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 
@@ -134,6 +142,7 @@ Test output stays under `obj`. Keep recordings, transcripts, model caches and si
 ## Components and licensing
 
 - [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) and the [gn64 CPU INT8 conversion](https://huggingface.co/gn64/cohere-transcribe-2-nano-onnx-int8) use Apache 2.0.
+- [SMaLL-100](https://huggingface.co/alirezamsh/small100) with the [PEWTER INT8 conversion](https://huggingface.co/PEWTER/small100-onnx-int8) powers optional translation. See the installed translator-engine folder for notices.
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) and [.NET](https://github.com/dotnet/runtime) ship with their license and third-party notices.
 
 The bundled components have their own licenses. This repository grants no additional redistribution license for the Scribe application, name or icon.

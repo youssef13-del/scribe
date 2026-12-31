@@ -6,6 +6,8 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is ["--translate-worker", var target])
+            return TranslationWorker.Run(target);
         if (args is ["--nano-worker", var n] && int.TryParse(n, out int threads))
             return NanoWorker.Run(threads);
         if (args is ["--speech-checks", var dir])

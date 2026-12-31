@@ -31,6 +31,7 @@ public partial class MainWindow
         foreach (var d in step.Changes)
             current.Lines[d.Index] = forward ? d.After : d.Before;
         current.Notes = forward ? step.AfterNotes : step.BeforeNotes;
+        if (step.Changes.Count > 0) RestartTranslations();
         dirty = true;
         Save();
         RefreshLines();

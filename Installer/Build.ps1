@@ -23,6 +23,9 @@ try {
         foreach ($name in 'cohere-transcribe-2-nano.int8.onnx','Apache-2.0.txt','NOTICES.txt','SHA256SUMS.txt') {
             if ($files -notcontains "engine\$name") { throw "Missing engine\$name" }
         }
+        foreach ($name in 'encoder.onnx','decoder.onnx','tokenizer.json','SHA256SUMS.txt','NOTICES.txt','Apache-2.0.txt') {
+            if ($files -notcontains "translator-engine\$name") { throw "Missing translator-engine\$name" }
+        }
         foreach ($lib in "Scribe.exe","Scribe.dll","Scribe.deps.json","Scribe.runtimeconfig.json",
             "Microsoft.ML.OnnxRuntime.dll","onnxruntime.dll","System.Numerics.Tensors.dll"){
             if ($files -notcontains $lib){throw "Missing $lib"}

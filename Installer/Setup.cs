@@ -12,9 +12,9 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
-[assembly: AssemblyInformationalVersion("1.1.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]
 [assembly: AssemblyProduct("Scribe")]
 [assembly: AssemblyCompany("Scribe")]
 [assembly: AssemblyTitle("Scribe Setup")]
@@ -183,7 +183,7 @@ static class Setup
         using (var output = File.Create(Path.Combine(dir, "Uninstall.exe"))) source.CopyTo(output);
         if (!File.Exists(Path.Combine(dir, "Scribe.exe")) || !File.Exists(Path.Combine(dir, "Scribe.dll")))
             throw new InvalidDataException("The application package is incomplete.");
-        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.1");
+        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.0.0");
     }
     static void Register()
     {
@@ -239,7 +239,7 @@ static class Setup
         using (var key = Registry.CurrentUser.CreateSubKey(Key))
         {
             key.SetValue("DisplayName","Scribe");
-            key.SetValue("DisplayVersion","1.1.0");
+            key.SetValue("DisplayVersion","1.0.0");
             key.SetValue("DisplayIcon",Target);
             key.SetValue("InstallLocation",Root);
             key.SetValue("UninstallString","\"" + Path.Combine(Root,"Uninstall.exe") + "\"");
@@ -301,6 +301,22 @@ static class Setup
             try { Extract(Path.GetFullPath(args[1])); return 0; }
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         }
+        if (args.Length == 1 && args[0] == "--update")
+        {
+            try
+            {
+                using (Reserve(SetupMutex, "Setup is already running."))
+                {
+                    CheckOwner(Root);
+                    if (FileVersionInfo.GetVersionInfo(Target).FileMajorPart != 1 ||
+                        FileVersionInfo.GetVersionInfo(Target).FileMinorPart > 2)
+                        throw new IOException("This update requires a Scribe 1.x installation.");
+                    Install();
+                }
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         bool first;
@@ -316,9 +332,9 @@ static class Setup
             var header = new Panel { Location=new Point(0,0), Size=new Size(530,90), BackColor=ink };
             header.Controls.Add(new PictureBox { Image=new Icon(form.Icon,48,48).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(25,21,48,48) });
             header.Controls.Add(new Label { Text="Scribe", Font=new Font("Segoe UI",20,FontStyle.Bold),ForeColor=Color.White,Bounds=new Rectangle(86,22,280,52) });
-            header.Controls.Add(new Label { Text="1.1   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=periwinkle,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
+            header.Controls.Add(new Label { Text="1.0.0   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=periwinkle,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
             var title=new Label { Text="Install Scribe for this account",Font=new Font("Segoe UI",14,FontStyle.Bold),ForeColor=ink,Bounds=new Rectangle(24,111,485,35) };
-            var detail = new Label {Text="Offline transcription is included. You can start recording without an account or additional downloads.", ForeColor=Color.FromArgb(67,87,96),Font=new Font("Segoe UI",10.5f),Bounds=new Rectangle(25,153,480,64)};
+            var detail = new Label {Text="Offline transcription and translation are included. Existing sessions stay on this PC.", ForeColor=Color.FromArgb(67,87,96),Font=new Font("Segoe UI",10.5f),Bounds=new Rectangle(25,153,480,64)};
             var path = new Label { Text=Root, AutoEllipsis=true, ForeColor=ink,Font=new Font("Segoe UI",9),Bounds=new Rectangle(26,221,480,29) };
             var progress = new ProgressBar { Style=ProgressBarStyle.Marquee,Visible=false,Bounds=new Rectangle(27,256,475,6) };
             var go = new Button {Text="Install and open", Font=new Font("Segoe UI",10,FontStyle.Bold),BackColor=Color.FromArgb(32,87,201),ForeColor=Color.White, FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(328,282,175,45)};
