@@ -58,6 +58,8 @@ Use **View > ASCII artwork gallery** to select a design. Set colors and intensit
 
 ![Compact recorder with artwork and captions](brand/mini.png)
 
+![Local models and integrity checks](brand/models.png)
+
 </details>
 
 ## Install Scribe
