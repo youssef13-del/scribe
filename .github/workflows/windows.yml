@@ -23,3 +23,11 @@ jobs:
           name: Scribe-Windows-installer
           path: dist/Scribe-1.0.0-Offline-Setup.exe
           if-no-files-found: error
+      - name: Preserve diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics
+          path: |
+            obj/verify-*/checks/tests.log
+            dist/ScribeSetup.exe
