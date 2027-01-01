@@ -77,6 +77,8 @@ public partial class MainWindow
         Add("Annotate line…", () => EditSelected(false, true), line != null);
         Add("Play from selected line", () => PlayLine(line!), line != null && Playback.Visibility == Visibility.Visible);
         menu.Items.Add(new Separator());
+        Add("Summarize offline…", Summary, Saved && !Busy && current.Lines.Count > 0);
+        Add("Subtitles and waveform…", SubtitleStudio, Saved && !Busy && current.Lines.Count > 0);
         Add("Copy as paragraphs", () => CopyTranscript(EditorDocuments.Paragraphs(rows)), rows.Count > 0);
         Add("Export document…", () => ExportClick(sender, e), Saved, "Ctrl+S");
         menu.IsOpen = true;

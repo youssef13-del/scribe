@@ -20,6 +20,7 @@ internal static class Tests
         {
             var root = Path.Combine(dest, Guid.NewGuid().ToString("N"));
             PipelineChecks.Run(Check);
+            StudioChecks.Run(Check);
             StorageChecks.Run(root, Check);
             LibraryTrash.Check(root,Check);
             var stressRoot = root + "-stress";

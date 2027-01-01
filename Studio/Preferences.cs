@@ -4,7 +4,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 namespace Scribe;
 
-record Preferences(string Terms = "", bool Focus = false, int Threads = 0, bool Quick = false)
+record Preferences(string Terms = "", bool Focus = false, int Threads = 0, bool Quick = false, string Input = "", string Output = "", bool Meetings = false, bool Tray = false, string Inbox = "", bool Encrypt = false, bool Updates = false, bool Echo = true)
 {
     public static int Automatic => Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
     public int Cpu => Threads <= 0 ? Automatic : Math.Clamp(Threads, 1, Math.Min(16, Environment.ProcessorCount));
@@ -14,7 +14,7 @@ record Preferences(string Terms = "", bool Focus = false, int Threads = 0, bool 
         try
         {
             var p = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Location));
-            if (p?.Terms is { Length: <= 8000 })
+            if (p?.Terms is { Length: <= 8000 } && p.Input != null && p.Output != null && p.Inbox != null)
             {
                 _ = new Lexicon(p.Terms);
                 return p;
@@ -151,6 +151,7 @@ public partial class MainWindow
         Label("CPU threads");
         var cpu = new ComboBox { ItemsSource = new[] { "Automatic (" + Preferences.Automatic + ")" }.Concat(Enumerable.Range(1, Math.Min(Environment.ProcessorCount, 16)).Select(x => x.ToString())).ToArray(), SelectedIndex = Math.Clamp(preferences.Threads, 0, Math.Min(Environment.ProcessorCount, 16)) };
         box.Children.Add(cpu);
+        var captureSettings = CaptureSettings(box);
         var info = Label("", 13);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         box.Children.Add(panel);
@@ -192,10 +193,11 @@ public partial class MainWindow
             try
             {
                 _ = new Lexicon(terms.Text);
-                var next = new Preferences(terms.Text, false, cpu.SelectedIndex, quick.IsChecked == true);
+                var next = captureSettings() with { Terms = terms.Text, Threads = cpu.SelectedIndex, Quick = quick.IsChecked == true };
                 Directory.CreateDirectory(Path.GetDirectoryName(Preferences.Location)!);
                 Library.Write(Preferences.Location, JsonSerializer.Serialize(next));
                 preferences = next;
+                ConfigureBackground();
                 standby?.Dispose();
                 standby = null;
                 window.Close();
