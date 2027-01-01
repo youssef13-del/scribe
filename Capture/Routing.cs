@@ -10,14 +10,19 @@ public static partial class Audio
         var result = new List<Endpoint> { new("", "Follow Windows default") };
         using var devices = new MMDeviceEnumerator();
         foreach (var d in devices.EnumerateAudioEndPoints(mic ? DataFlow.Capture : DataFlow.Render, DeviceState.Active))
-            using (d) result.Add(new(d.ID, d.FriendlyName));
+            using (d)
+            {
+                try { result.Add(new(d.ID, d.FriendlyName)); }
+                catch (COMException) { /* An unplugged endpoint must not hide the rest. */ }
+            }
         return result;
     }
 
     static string DefaultId(bool mic)
     {
         using var devices = new MMDeviceEnumerator();
-        using var device = devices.GetDefaultAudioEndpoint(mic ? DataFlow.Capture : DataFlow.Render, Role.Console);
+        var flow=mic ? DataFlow.Capture : DataFlow.Render;
+        using var device = devices.GetDefaultAudioEndpoint(flow, Role.Console);
         return device.ID;
     }
 
@@ -53,7 +58,13 @@ public static partial class Audio
                     failed = Environment.TickCount64;
                     notify("Device unavailable. Reconnecting for up to 15 seconds…");
                 }
-                if (Environment.TickCount64 - failed >= 15000) throw;
+                if (Environment.TickCount64 - failed >= 15000)
+                {
+                    var source=mic ? "microphone" : "playback device";
+                    var advice=string.IsNullOrEmpty(selection) ? "Choose a default device in Windows Sound settings." :
+                        "Reconnect it or change the device under Settings → Recording.";
+                    throw new IOException($"The {source} is unavailable. {advice}",e);
+                }
                 token.WaitHandle.WaitOne(500);
             }
         }

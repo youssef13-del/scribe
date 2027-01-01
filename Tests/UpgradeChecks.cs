@@ -33,6 +33,23 @@ internal static class UpgradeChecks
 {
     internal static void Run(string dest,Action<bool,string> check)
     {
+        // Cover both activation orders and the apartment used by capture.
+        static void Cycle(bool captureFirst)
+        {
+            for(int i=0;i<6;i++)
+            {
+                if(captureFirst) Audio.CheckEndpointActivation();
+                using var devices=new NAudio.CoreAudioApi.MMDeviceEnumerator();
+                Audio.CheckEndpointActivation();
+                using var again=new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            }
+        }
+        Task.Run(()=>Cycle(true)).GetAwaiter().GetResult();
+        check(true,"worker capture activation followed by NAudio device discovery");
+        Cycle(false);
+        check(true,"UI device discovery and capture activation can be interleaved");
+        Parallel.For(0,4,i=>Cycle(i%2==0));
+        check(true,"concurrent microphone and playback enumerator activation");
         var monitor=new SignalWatch();
         monitor.Observe(new short[192000]);
         check(monitor.Message.Contains("silence"),"warn after twelve seconds of silence");

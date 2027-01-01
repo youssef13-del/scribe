@@ -28,7 +28,14 @@ public partial class MainWindow
         }
         ComboBox Device(string title, bool mic, string saved)
         {
-            var devices = Audio.Devices(mic);
+            List<Audio.Endpoint> devices;
+            try { devices = Audio.Devices(mic); }
+            catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidCastException)
+            {
+                devices = [new("", "Follow Windows default")];
+                box.Children.Add(new TextBlock { Text=$"{title} device list unavailable. Check Windows Sound settings, then reopen Settings.",
+                    TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,6,0,0) });
+            }
             if (saved.Length > 0 && devices.All(d => d.Id != saved))
                 devices.Add(new(saved, "Unavailable device • reconnect or change"));
             var c = new ComboBox { ItemsSource = devices, DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = saved };
@@ -61,7 +68,7 @@ public partial class MainWindow
         box.Children.Add(clear);
         return () => preferences with
         {
-            Input = (string)input.SelectedValue, Output = (string)output.SelectedValue,
+            Input = input.SelectedValue as string ?? preferences.Input, Output = output.SelectedValue as string ?? preferences.Output,
             Tracks = tracks.IsChecked == true, Monitor = monitor.IsChecked == true,
             Meetings = meetings.IsChecked == true, Echo = echo.IsChecked == true,
             Tray = tray.IsChecked == true, Encrypt = encrypt.IsChecked == true,

@@ -84,7 +84,12 @@ public partial class MainWindow
         {
             if (preferences.Meetings)
             {
-                string? call = await Task.Run(ActiveCall);
+                string? call = null;
+                try { call = await Task.Run(ActiveCall); }
+                catch(Exception e) when(e is COMException or UnauthorizedAccessException or InvalidCastException)
+                {
+                    if(!closed) Status.Text="Meeting detection paused. Check Windows audio devices.";
+                }
                 if (!IdleForAutomation || !preferences.Meetings || (!Saved && !string.IsNullOrWhiteSpace(TitleBox.Text))) return;
                 if (call != candidateCall) { candidateCall=call; prompted=false; }
                 else if (call != null && !prompted)

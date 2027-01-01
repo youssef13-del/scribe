@@ -202,7 +202,6 @@ public static partial class Audio
         nint mix = 0;
         try
         {
-            devices = (IDevices)new DeviceEnumerator();
             if (pid != 0)
             {
                 client = ProcessClient(pid);
@@ -211,9 +210,10 @@ public static partial class Audio
             }
             else
             {
-            devices.GetDevice(id, out device);
-            device.Activate(typeof(IClient).GUID, 23, 0, out client);
-            client.GetMixFormat(out mix);
+                devices = OpenEndpoints();
+                devices.GetDevice(id, out device);
+                device.Activate(typeof(IClient).GUID, 23, 0, out client);
+                client.GetMixFormat(out mix);
             }
             var converter = new Converter(mix);
             const int Loopback = 0x20000;
@@ -387,9 +387,40 @@ public static partial class Audio
         }
     }
 
-    [ComImport, Guid("bcde0395-e52f-467c-8e3d-c4579291692e")]
-    class DeviceEnumerator
+    // NAudio already declares the MMDeviceEnumerator COM class. Registering a
+    // second managed coclass for its CLSID makes activation order significant.
+    // Request the IMMDeviceEnumerator interface directly instead.
+    static readonly Guid EndpointClass = new("bcde0395-e52f-467c-8e3d-c4579291692e");
+
+    [DllImport("ole32.dll", ExactSpelling=true)]
+    static extern int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid,
+        [MarshalAs(UnmanagedType.Interface)] out IDevices result);
+
+    static IDevices OpenEndpoints()
     {
+        const uint InProcessServer = 1;
+        Marshal.ThrowExceptionForHR(CoCreateInstance(EndpointClass, 0, InProcessServer, typeof(IDevices).GUID, out var devices));
+        return devices;
+    }
+
+    internal static void CheckEndpointActivation()
+    {
+        var devices=OpenEndpoints();
+        try
+        {
+            // Exercise the interface without opening a recording stream.
+            // Windows CI may have no endpoint or no running audio service.
+            for(int flow=0;flow<=1;flow++)
+            {
+                try
+                {
+                    devices.GetDefaultAudioEndpoint(flow,0,out var endpoint);
+                    Release(endpoint);
+                }
+                catch(COMException e) when ((uint)e.HResult is 0x80070490u or 0x88890010u or 0x80070422u or 0x800706BAu) { }
+            }
+        }
+        finally { Release(devices); }
     }
 
     [ComImport, Guid("a95664d2-9614-4f35-a746-de8db63617e6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
