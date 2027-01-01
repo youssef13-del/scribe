@@ -1,4 +1,4 @@
-# Scribe for Windows
+# Scribe 1 for Windows
 
 [Download the offline installer](https://github.com/youssef13-del/scribe/releases/latest) · [Studio guide](docs/Studio.md) · [Build from source](#build-from-source)
 
@@ -125,7 +125,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1.1-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 
