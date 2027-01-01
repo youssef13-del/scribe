@@ -1,6 +1,14 @@
 namespace Scribe;
 public partial class MainWindow
 {
+    internal Window ModelPreview()
+    {
+        var panel=new System.Windows.Controls.StackPanel { Margin=new Thickness(22) };
+        var dialog=new Window { Title="Models",Content=panel };
+        ThemeDialog(dialog);
+        ModelPanel(panel,dialog);
+        return dialog;
+    }
     internal void CheckRevisions(string folder,Action<bool,string> check)
     {
         var item=new Session { Folder=folder,Lines=[new(0,1000,"A phrase")] };

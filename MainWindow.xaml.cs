@@ -44,6 +44,7 @@ public partial class MainWindow : Window
     readonly MediaPlayer player = new();
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(550) };
+    internal double MiniLevel;
     readonly float[] levels = new float[200];
     bool Busy => job != null || setup != null;
     bool Saved => current.Folder != "";
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
 
         StudioInit();
         Loaded += (_,_) => ArcadePlayback();
+        ArcadeSky.IsVisibleChanged += (_,_) => ArcadePlayback();
         IsVisibleChanged += (_,_) => ArcadePlayback();
         StateChanged += (_,_) => ArcadePlayback();
         Closed += (_,_) => arcadeClock.Stop();
@@ -134,7 +136,8 @@ public partial class MainWindow : Window
             Array.Copy(levels, 1, levels, 0, levels.Length - 1);
             levels[^1] = Math.Max(job.Level, levels[^2] * .74f);
             job.Level = 0;
-            LiveAngel.SetAudio(job.Paused || job.Stopped ? 0 : levels[^1]);
+            MiniLevel=job.Paused || job.Stopped ? 0 : levels[^1];
+            LiveAngel.SetAudio((float)MiniLevel);
 
             State.Text = job.Stopped ? "Finishing…" : job.Paused ? "Paused" : importing ? "Importing" : job.Elapsed == 0 ? "Connecting…" : "Listening";
             if (importing && !job.Stopped && job.MediaDuration > 0)
@@ -273,6 +276,7 @@ public partial class MainWindow : Window
     {
         ArcadePlayback();
         HealthNotice.Visibility=Visibility.Collapsed;
+        if(job==null || job.Paused || job.Stopped)MiniLevel=0;
         Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
         LiveAngelBox.Visibility = ShowIf(viewPrefs.ShowAngel && job != null);
         if (job == null) LiveAngel.SetAudio(0);

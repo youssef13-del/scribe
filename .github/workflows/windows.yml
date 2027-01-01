@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Scribe-Windows-installer
-          path: dist/Scribe-1.1.3-Offline-Setup.exe
+          path: dist/Scribe-1.1.4-Offline-Setup.exe
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
@@ -57,14 +57,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.1.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
-          sha256sum Scribe-1.1.3-Offline-Setup.exe > SHA256SUMS.txt
-          gh release create v1.1.3 Scribe-1.1.3-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Scribe 1.1 for Windows" --notes "Windows 11 x64. Build 1.1.3. Search all transcripts with Ctrl+K, restore edits, record separate meeting tracks and monitor audio. Settings includes optional speaker labels without Python. Unsigned installer."
+          if gh release view v1.1.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          sha256sum Scribe-1.1.4-Offline-Setup.exe > SHA256SUMS.txt
+          gh release create v1.1.4 Scribe-1.1.4-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Scribe 1.1 for Windows" --notes "Windows 11 x64. Build 1.1.4. Search all transcripts with Ctrl+K, restore edits, record separate meeting tracks and monitor audio. Settings includes optional speaker labels without Python. Unsigned installer."
           expected="sha256:$(cut -d " " -f1 SHA256SUMS.txt)"
-          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.1.3" --jq ' .assets[] | select(.name=="Scribe-1.1.3-Offline-Setup.exe") | .digest')
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.1.4" --jq ' .assets[] | select(.name=="Scribe-1.1.4-Offline-Setup.exe") | .digest')
           test "$expected" = "$actual"
           # Retire only the previous Scribe 1 binary once its replacement is verified.
-          if [[ "$(gh api repos/$GITHUB_REPOSITORY/releases/assets/984779445 --jq .digest)" == "sha256:328fb3393b424077ee64263a20ce4a43e5774324bfd3c9ad9a5e8695cbfbc1e4" ]]; then
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/releases/assets/984779445 --jq .digest 2>/dev/null || true)" == "sha256:328fb3393b424077ee64263a20ce4a43e5774324bfd3c9ad9a5e8695cbfbc1e4" ]]; then
             gh api --method DELETE repos/$GITHUB_REPOSITORY/releases/assets/984779445
           fi
 
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.1.3" --jq '.assets[] | select(.name=="Scribe-1.1.3-Offline-Setup.exe") | .id' || true)
+          if [[ "$previous" =~ ^[0-9]+$ ]]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$previous"
+          fi

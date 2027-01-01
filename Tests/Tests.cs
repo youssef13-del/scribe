@@ -412,9 +412,12 @@ internal static class Tests
             Check(System.Windows.Media.VisualTreeHelper.GetChild(win.History,0) is System.Windows.Controls.Border disabledRail &&
                 Equals(disabledRail.Background,win.Resources["Rail"]),"disabled history retains sidebar color");
             win.History.IsEnabled=true;
+            var modelPreview=win.ModelPreview();
+            Render("models",540,540,modelPreview);
+            modelPreview.Close();
             var mini = new MainWindow.CaptionSurface(win);
             mini.SetCompact();
-            Render("mini",580,245,mini);
+            Render("mini",580,184,mini);
             Check(mini.IsMini && mini.MiniArtworkVisibility==Visibility.Visible,"mini recorder retains artwork");
             mini.Close();
             var gallery = win.ArtworkGallery();

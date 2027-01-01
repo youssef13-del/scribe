@@ -80,6 +80,7 @@ public partial class MainWindow
                 if(hits.Count>0)list.SelectedIndex=0;
             }
             catch(OperationCanceledException) { }
+            catch(InvalidOperationException){caption.Text="The library changed. Search again."; }
             finally { if(pending==request)pending=null; }
         }
         query.TextChanged+=async (_,_)=>await Refresh();

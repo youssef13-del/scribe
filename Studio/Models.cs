@@ -28,6 +28,24 @@ public partial class MainWindow
             try {File.Delete(file);Refresh();} catch(Exception e){status.Text=e.Message;}
         };
         Refresh();
+        var verify=new Button { Content="Verify installed models",Margin=new Thickness(0,10,0,0) };
+        box.Children.Add(verify);
+        verify.Click+=async (_,_)=>{
+            verify.IsEnabled=install.IsEnabled=remove.IsEnabled=false;
+            status.Text="Checking local files…";
+            try
+            {
+                await Task.Run(async ()=>{
+                    await Engine.VerifyAsync("auto",default);
+                    Translator.VerifyFiles();
+                    if(File.Exists(file))SpeakerModel.Verified(file);
+                });
+                status.Text="All installed model files passed verification.";
+            }
+            catch(Exception e){status.Text=e.Message;}
+            finally {verify.IsEnabled=install.IsEnabled=remove.IsEnabled=true;}
+        };
+        install.IsEnabledChanged+=(_,_)=>verify.IsEnabled=install.IsEnabled;
     }
     static void ConnectDownload(Window owner,Button install,Button remove,TextBlock status,string file,Action refresh)
     {
@@ -65,7 +83,7 @@ public partial class MainWindow
         var token=stop.Token;
         var fields=new Dictionary<int,TextBox>();
         int[] groups=[];
-        dialog.Closed+=(_,_)=>stop.Cancel();
+        dialog.Closed+=(_,_)=>{stop.Cancel();if(playing)PauseReplay();};
         dialog.Loaded+=async (_,_)=>{
             try
             {
@@ -78,7 +96,13 @@ public partial class MainWindow
                     var field=new TextBox { Text=$"Speaker {group.Key}",MaxLength=80 };
                     fields[group.Key]=field;
                     names.Children.Add(new TextBlock {Text=$"{group.Count()} phrases · {sample.Time}    {sample.Text}",TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,13,0,5)});
-                    names.Children.Add(field);
+                    var play=new Button { Content="Play sample",Margin=new Thickness(8,0,0,0) };
+                    play.Click+=(_,_)=>{if(playing)PauseReplay(); Lines.SelectedItem=sample; ReplayPhrase(play,new RoutedEventArgs());};
+                    var row=new DockPanel();
+                    DockPanel.SetDock(play,Dock.Right);
+                    row.Children.Add(play);
+                    row.Children.Add(field);
+                    names.Children.Add(row);
                 }
                 note.Text=fields.Count==0?"No unlabeled speech of at least 0.7 seconds found.":"Estimated voice groups. Check each sample. Use the same name to merge groups or clear a field to skip it.";
                 apply.IsEnabled=fields.Count>0;

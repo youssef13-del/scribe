@@ -26,6 +26,7 @@ public partial class MainWindow
         internal Visibility MiniArtworkVisibility => miniArt.Visibility;
         readonly Button pause, record;
         readonly Button pin;
+        readonly ProgressBar meter;
         readonly Slider alpha = new() { Minimum = .15, Maximum = 1, Width = 64, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Background opacity" };
         void Paint()
         {
@@ -102,6 +103,10 @@ public partial class MainWindow
             pause = ActionButton(buttons, "Pause", "Pause or resume", () => studio.PauseClick(this, new RoutedEventArgs()));
             var details = new TextBlock { Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
             details.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Text") { Source = studio.State });
+            meter=new ProgressBar { Width=72, Height=5, Minimum=0,Maximum=1,Background=(Brush)studio.Resources["RailEdge"],
+                Foreground=(Brush)studio.Resources["Pale"],Margin=new Thickness(9,0,0,0),BorderThickness=new Thickness(0),VerticalAlignment=VerticalAlignment.Center };
+            AutomationProperties.SetName(meter,"Live audio level");
+            buttons.Children.Add(meter);
             buttons.Children.Add(details);
             var captionText = new StackPanel();
             captionText.Children.Add(words);
@@ -166,6 +171,7 @@ public partial class MainWindow
                 miniArt.SetAudio(studio.job == null || studio.job.Paused ? 0 : studio.levels[^1]);
             }
             var runner = studio.job;
+            meter.Visibility=ShowIf(runner!=null); meter.Value=studio.MiniLevel;
             string duration = studio.Timer.Text;
             if (time.Text != duration)
                 time.Text = duration;

@@ -12,8 +12,8 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyFileVersion("1.1.4.0")]
 [assembly: AssemblyInformationalVersion("1.1")]
 [assembly: AssemblyProduct("Scribe")]
 [assembly: AssemblyCompany("Scribe")]

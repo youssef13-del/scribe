@@ -98,39 +98,6 @@ public sealed class ArcadeField : FrameworkElement
     }
 }
 
-public sealed class ArcadeDeck : FrameworkElement
-{
-    internal double Time;
-    internal bool Running;
-    protected override void OnRender(DrawingContext g)
-    {
-        double w=ActualWidth,h=ActualHeight;
-        if(w<36||h<12)return;
-        if (TryFindResource("Link") is not Brush ink) return;
-        if (TryFindResource("Edge") is not Brush edge) return;
-        if(Running)
-        {
-            foreach(double x in new[]{12d,w-12})
-            {
-                var center=new Point(x,h/2);
-                g.DrawEllipse(null,new Pen(ink,1),center,10,10);
-                for(int i=0;i<3;i++)
-                {
-                    double angle=Time*2.4+i*Math.PI*2/3;
-                    g.DrawEllipse(ink,null,new Point(x+5*Math.Cos(angle),h/2+5*Math.Sin(angle)),2,2);
-                }
-            }
-        }
-        else for(int i=0;i<w-3;i+=6)
-        {
-            double f=.5+.5*Math.Cos(i*.038-Time*1.7);
-            int n=(int)(1+4*f*f*(.5+.5*Math.Sin(i*.17+Time*2)));
-            for(int j=1-n;j<n;j++)
-                g.DrawRectangle(n>3 && j==0?ink:edge,null,new Rect(i,h/2+4*j,3,2));
-        }
-    }
-}
-
 public partial class MainWindow
 {
     readonly DispatcherTimer arcadeClock=new(DispatcherPriority.Background);
@@ -155,14 +122,11 @@ public partial class MainWindow
     }
     void ArcadePlayback()
     {
-        bool active=!Saved && job==null && IsLoaded && IsVisible && WindowState!=WindowState.Minimized && !closed &&
+        bool active=ArcadeSky.IsVisible && ArcadeSky.Mode!=9 && !Saved && job==null && IsLoaded && IsVisible && WindowState!=WindowState.Minimized && !closed &&
             SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast &&
             viewPrefs.Motion is {Enabled:true,Intensity:>0} && job?.Paused!=true;
         if (active && !arcadeClock.IsEnabled) arcadeWatch.Restart();
         arcadeClock.IsEnabled=active;
-        Deck.Running=job!=null;
-        Deck.Visibility=ShowIf(!Saved && job==null);
-        Deck.InvalidateVisual();
     }
     void ArcadeFrame(object? sender,EventArgs e)
     {
@@ -173,11 +137,6 @@ public partial class MainWindow
         {
             ArcadeSky.Time=elapsedArcade;
             ArcadeSky.InvalidateVisual();
-        }
-        if(Deck.IsVisible)
-        {
-            Deck.Time=elapsedArcade;
-            Deck.InvalidateVisual();
         }
     }
     void DisplayOptions()

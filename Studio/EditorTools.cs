@@ -75,7 +75,7 @@ public partial class MainWindow
         Add("Revision history…",Revisions,!Busy && undoEdits.Count>0);
         Add("Search all transcripts…",()=>SearchAllClick(sender,e),!Busy,"Ctrl+K");
         Add("Label speakers…",LabelSpeakers,!Busy && Saved && File.Exists(current.AudioPath) && current.Lines.Count>0);
-        Add("Open audio folder",()=>Process.Start(new ProcessStartInfo(current.Folder){UseShellExecute=true}),Saved && !Busy && File.Exists(current.AudioPath));
+        Add("Open audio folder",()=>FolderClick(sender,e),Saved && !Busy && File.Exists(current.AudioPath));
         Add("Find and replace…", ReplaceText, Saved && current.Lines.Count > 0, "Ctrl+H");
         Add(line?.Highlight == true ? "Remove highlight" : "Highlight line", ToggleHighlight, line != null, "Ctrl+L");
         Add("Annotate line…", () => EditSelected(false, true), line != null);

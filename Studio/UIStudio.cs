@@ -187,7 +187,6 @@ public partial class MainWindow
             }
         };
         panel.Children.Add(themes);
-        Command("Mini recorder",()=>ShowCaptions(true));
         Command("Arcade display...", DisplayOptions);
         Command("Customize colors...", () => ColorEditor().ShowDialog());
         Command("ASCII artwork gallery...", () => ArtworkGallery().ShowDialog());

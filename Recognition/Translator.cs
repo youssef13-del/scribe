@@ -39,7 +39,7 @@ internal sealed class Translator : IDisposable
     readonly InferenceSession encoder, decoder;
     bool disposed;
 
-    public Translator(int threads = 0)
+    internal static void VerifyFiles()
     {
         // Check before handing the files to native code. The installer is self-contained.
         foreach (var (name, size, hash) in Files)
@@ -48,6 +48,11 @@ internal sealed class Translator : IDisposable
             if (file.Length != size || Convert.ToHexString(SHA256.HashData(file)) != hash)
                 throw new InvalidDataException("Translation files are damaged. Reinstall Scribe.");
         }
+    }
+
+    public Translator(int threads = 0)
+    {
+        VerifyFiles();
         using (var stream = File.OpenRead(Path.Combine(Root, "tokenizer.json")))
         using (var data = JsonDocument.Parse(stream))
         {

@@ -192,6 +192,14 @@ public partial class MainWindow
         }
         box = new StackPanel { Margin = new Thickness(22) };
         Page("System",box);
+        Label("Scribe 1.1",20).FontWeight=FontWeights.SemiBold;
+        Label("Build 1.1.4   ·   Windows x64",13);
+        var releases=new Button {Content="View releases on GitHub",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,18)};
+        releases.Click+=(_,_)=>{
+            try {Process.Start(new ProcessStartInfo("https://github.com/youssef13-del/scribe/releases/latest"){ UseShellExecute=true });}
+            catch(Exception e){MessageBox.Show(window,e.Message,"Scribe");}
+        };
+        box.Children.Add(releases);
         var info = Label("", 13);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         footer.Children.Add(panel);
@@ -250,7 +258,7 @@ public partial class MainWindow
             if (dlg.ShowDialog(window) == true)
                 try
                 {
-                    Library.Write(dlg.FileName, $"Scribe 1.1 (build 1.1.3)   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
+                    Library.Write(dlg.FileName, $"Scribe 1.1 (build 1.1.4)   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
                 }
                 catch (Exception ex) { MessageBox.Show(window, ex.Message, "Diagnostics"); }
         };
