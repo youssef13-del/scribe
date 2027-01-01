@@ -39,6 +39,9 @@ public partial class MainWindow
         var input = Device("Microphone", true, preferences.Input);
         var output = Device("Computer audio", false, preferences.Output);
         var echo = Toggle("Reduce echo in mixed recordings", preferences.Echo);
+        var tracks = Toggle("Save separate mic and playback WAVs with meeting replay",preferences.Tracks);
+        var monitor = Toggle("Warn about silence and clipping",preferences.Monitor);
+        box.Children.Add(new TextBlock { Text="Separate tracks require Save audio for replay and use about 230 MB extra per hour. Applies to Meeting and App + mic.",TextWrapping=TextWrapping.Wrap });
         var meetings = Toggle("Suggest meeting mode when a call app uses the mic", preferences.Meetings);
         var tray = Toggle("Minimize to tray • double-click to restore", preferences.Tray);
         var encrypt = Toggle("Use Windows EFS for new sessions", preferences.Encrypt);
@@ -59,6 +62,7 @@ public partial class MainWindow
         return () => preferences with
         {
             Input = (string)input.SelectedValue, Output = (string)output.SelectedValue,
+            Tracks = tracks.IsChecked == true, Monitor = monitor.IsChecked == true,
             Meetings = meetings.IsChecked == true, Echo = echo.IsChecked == true,
             Tray = tray.IsChecked == true, Encrypt = encrypt.IsChecked == true,
             Updates = updates.IsChecked == true, Inbox = inbox.Text

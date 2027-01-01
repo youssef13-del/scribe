@@ -9,7 +9,7 @@ namespace Scribe;
 public partial class MainWindow
 {
     record LineDelta(int Index, Line Before, Line After);
-    record Revision(List<LineDelta> Changes, string BeforeNotes, string AfterNotes);
+    record Revision(List<LineDelta> Changes, string BeforeNotes, string AfterNotes, DateTimeOffset At);
     readonly List<Revision> undoEdits = new(), redoEdits = new();
 
     void ChangeLines(List<LineDelta> changes, string? notes = null)
@@ -17,7 +17,7 @@ public partial class MainWindow
         changes.RemoveAll(d => d.Before == d.After);
         if (changes.Count == 0 && (notes == null || notes == current.Notes))
             return;
-        var step = new Revision(changes, current.Notes, notes ?? current.Notes);
+        var step = new Revision(changes, current.Notes, notes ?? current.Notes, DateTimeOffset.UtcNow);
         redoEdits.Clear();
         undoEdits.Add(step);
         while (undoEdits.Count > 1 && (undoEdits.Count > 80 || undoEdits.Sum(r => r.Changes.Count) > 80000))
@@ -33,7 +33,7 @@ public partial class MainWindow
         current.Notes = forward ? step.AfterNotes : step.BeforeNotes;
         if (step.Changes.Count > 0) RestartTranslations();
         dirty = true;
-        Save();
+        if(Save())WriteJournal();
         RefreshLines();
         RefreshHistory();
         if (index >= 0 && rows.Contains(current.Lines[index]))
@@ -72,6 +72,10 @@ public partial class MainWindow
         Add("Undo", () => StepEdit(false), undoEdits.Count > 0, "Ctrl+Z");
         Add("Redo", () => StepEdit(true), redoEdits.Count > 0, "Ctrl+Y");
         menu.Items.Add(new Separator());
+        Add("Revision history…",Revisions,!Busy && undoEdits.Count>0);
+        Add("Search all transcripts…",()=>SearchAllClick(sender,e),!Busy,"Ctrl+K");
+        Add("Label speakers…",LabelSpeakers,!Busy && Saved && File.Exists(current.AudioPath) && current.Lines.Count>0);
+        Add("Open audio folder",()=>Process.Start(new ProcessStartInfo(current.Folder){UseShellExecute=true}),Saved && !Busy && File.Exists(current.AudioPath));
         Add("Find and replace…", ReplaceText, Saved && current.Lines.Count > 0, "Ctrl+H");
         Add(line?.Highlight == true ? "Remove highlight" : "Highlight line", ToggleHighlight, line != null, "Ctrl+L");
         Add("Annotate line…", () => EditSelected(false, true), line != null);
@@ -166,6 +170,7 @@ public partial class MainWindow
     {
         undoEdits.Clear();
         redoEdits.Clear();
+        ReadJournal();
         replayPeaks = null;
         waveRead?.Cancel();
         Wave.Children.Clear();

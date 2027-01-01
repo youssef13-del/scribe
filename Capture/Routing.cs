@@ -166,7 +166,11 @@ public static partial class Audio
             }
             var frame = mixer.Mix(mic, playback, settings.Echo);
             if (epoch == recording.PauseGeneration)
-                emit(draining && remaining < frame.Length ? frame[..remaining] : frame);
+            {
+                recording.Pair=(mic,playback,epoch);
+                try { emit(draining && remaining < frame.Length ? frame[..remaining] : frame); }
+                finally { recording.Pair=null; }
+            }
             return true;
         }
         Task Start(bool mic, Buffer16 buffer) => Task.Factory.StartNew(() =>

@@ -120,7 +120,7 @@ public static class Library
         }
     }
     internal static readonly string[] OwnedFiles =
-        ["session.json", "session.bak", "speech.jsonl", "transcript.txt", "audio.wav", "source.json"];
+        ["session.json", "session.bak", "speech.jsonl", "transcript.txt", "audio.wav", "microphone.wav", "playback.wav", "revisions.json", "source.json"];
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Scribe", "sessions");
 
     public static List<Session> Load(string root, out int damaged)

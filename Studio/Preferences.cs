@@ -4,7 +4,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 namespace Scribe;
 
-record Preferences(string Terms = "", bool Focus = false, int Threads = 0, bool Quick = false, string Input = "", string Output = "", bool Meetings = false, bool Tray = false, string Inbox = "", bool Encrypt = false, bool Updates = false, bool Echo = true)
+record Preferences(string Terms = "", bool Focus = false, int Threads = 0, bool Quick = false, string Input = "", string Output = "", bool Meetings = false, bool Tray = false, string Inbox = "", bool Encrypt = false, bool Updates = false, bool Echo = true, bool Tracks = false, bool Monitor = true)
 {
     public static int Automatic => Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
     public int Cpu => Threads <= 0 ? Automatic : Math.Clamp(Threads, 1, Math.Min(16, Environment.ProcessorCount));
@@ -130,9 +130,33 @@ public partial class MainWindow
     Preferences preferences = Preferences.Load();
     void SettingsClick(object sender, RoutedEventArgs e)
     {
-        var window = new Window { Owner = this, Title = "Transcription settings", Width = 510, Height = 640, MinWidth = 380, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var window = new Window { Owner = this, Title = "Settings", Width = 570, Height = 640, MinWidth = 380, MinHeight = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var box = new StackPanel { Margin = new Thickness(22) };
-        window.Content = new ScrollViewer { Content = box, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var shell = new DockPanel();
+        var tabs = new WrapPanel { Margin = new Thickness(16,14,16,0) };
+        var footer = new StackPanel { Margin = new Thickness(22,4,22,15) };
+        var pages = new Grid();
+        DockPanel.SetDock(tabs,Dock.Top);
+        DockPanel.SetDock(footer,Dock.Bottom);
+        shell.Children.Add(tabs); shell.Children.Add(footer); shell.Children.Add(pages);
+        window.Content = shell;
+        void Page(string title, StackPanel body)
+        {
+            var page = new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+            var tab = new Button { Content=title, Padding=new Thickness(12,7,12,7), Margin=new Thickness(0,0,5,4) };
+            void Select()
+            {
+                foreach(ScrollViewer item in pages.Children) item.Visibility=ShowIf(item==page);
+                foreach(Button b in tabs.Children)
+                {
+                    b.SetResourceReference(BackgroundProperty,b==tab?"Ink":"Paper");
+                    b.SetResourceReference(ForegroundProperty,b==tab?"Paper":"Ink");
+                }
+            }
+            tabs.Children.Add(tab); pages.Children.Add(page); tab.Click+=(_,_)=>Select();
+            if(pages.Children.Count==1) Select(); else page.Visibility=Visibility.Collapsed;
+        }
+        Page("Speech",box);
         TextBlock Label(string text, double size = 14)
         {
             var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = size, Margin = new Thickness(0, 4, 0, 7) };
@@ -151,10 +175,26 @@ public partial class MainWindow
         Label("CPU threads");
         var cpu = new ComboBox { ItemsSource = new[] { "Automatic (" + Preferences.Automatic + ")" }.Concat(Enumerable.Range(1, Math.Min(Environment.ProcessorCount, 16)).Select(x => x.ToString())).ToArray(), SelectedIndex = Math.Clamp(preferences.Threads, 0, Math.Min(Environment.ProcessorCount, 16)) };
         box.Children.Add(cpu);
+        box = new StackPanel { Margin = new Thickness(22), IsEnabled=!Busy };
+        Page("Recording",box);
         var captureSettings = CaptureSettings(box);
+        box = new StackPanel { Margin = new Thickness(22), IsEnabled=!Busy };
+        Page("Models",box);
+        ModelPanel(box,window);
+        box = new StackPanel { Margin = new Thickness(22) };
+        Page("Appearance",box);
+        foreach(var pair in new (string Name, Action Open)[] {
+            ("Colors",()=>ColorEditor().ShowDialog()), ("Artwork",()=>ArtworkGallery().ShowDialog()),
+            ("Motion",()=>AnimationEditor().ShowDialog()), ("Display and sound",DisplayOptions) })
+        {
+            var link=new Button { Content=pair.Name, Margin=new Thickness(0,0,0,8) };
+            link.Click+=(_,_)=>pair.Open(); box.Children.Add(link);
+        }
+        box = new StackPanel { Margin = new Thickness(22) };
+        Page("System",box);
         var info = Label("", 13);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
-        box.Children.Add(panel);
+        footer.Children.Add(panel);
         var save = new Button { Content = "Save settings", Padding = new Thickness(12, 7, 12, 7), IsEnabled = !Busy };
         var report = new Button { Content = "Save diagnostics", Margin = new Thickness(10, 0, 0, 0), Padding = new Thickness(12, 7, 12, 7) };
         save.SetResourceReference(BackgroundProperty, "Accent");
@@ -210,7 +250,7 @@ public partial class MainWindow
             if (dlg.ShowDialog(window) == true)
                 try
                 {
-                    Library.Write(dlg.FileName, $"Scribe 1 (build 1.1.2)   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
+                    Library.Write(dlg.FileName, $"Scribe 1.1 (build 1.1.3)   {DateTimeOffset.Now:u}\n{Environment.OSVersion}   {RuntimeInformation.ProcessArchitecture}\n{info.Text}\nThreads {preferences.Cpu}\nAudio processing automatic\nPending {job?.Pending ?? 0}\nDelay ms {Math.Max(0, (job?.Elapsed ?? 0) - (job?.Processed ?? 0))}\n");
                 }
                 catch (Exception ex) { MessageBox.Show(window, ex.Message, "Diagnostics"); }
         };

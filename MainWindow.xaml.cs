@@ -127,6 +127,9 @@ public partial class MainWindow : Window
         if (job != null)
         {
             Timer.Text = Session.Clock(job.Elapsed);
+            var warning = !importing && job.Options.Monitor && !job.Paused && !job.Stopped ? job.Health.Message : "";
+            HealthNotice.Text=warning;
+            HealthNotice.Visibility=ShowIf(warning.Length>0);
             ShowDraft(draft);
             Array.Copy(levels, 1, levels, 0, levels.Length - 1);
             levels[^1] = Math.Max(job.Level, levels[^2] * .74f);
@@ -176,6 +179,7 @@ public partial class MainWindow : Window
             var bar = (FrameworkElement)Wave.Children[i];
             bar.Height = 54;
             bar.Opacity = job == null ? .29 : .88;
+            ((System.Windows.Shapes.Rectangle)bar).Fill = h>51 ? Brushes.DarkOrange : (Brush)Resources["Link"];
             Canvas.SetTop(bar, 1);
             bar.RenderTransformOrigin = new Point(.5, .5);
             if (bar.RenderTransform is not ScaleTransform scale)
@@ -268,6 +272,7 @@ public partial class MainWindow : Window
     void RefreshControls()
     {
         ArcadePlayback();
+        HealthNotice.Visibility=Visibility.Collapsed;
         Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
         LiveAngelBox.Visibility = ShowIf(viewPrefs.ShowAngel && job != null);
         if (job == null) LiveAngel.SetAudio(0);
@@ -288,7 +293,7 @@ public partial class MainWindow : Window
         Pause.IsEnabled = job != null && !job.Stopped;
         Pause.Content = job?.Paused == true ? "Resume" : "Pause";
         Record.Content = setup != null ? "Cancel" : job != null ? (job.Stopped ? "Cancel pending" : "■   Stop & save") : Saved ? "＋   New session" : Engine.Ready ? "●  Record" : "Check installation";
-        Wave.Margin = job == null ? new Thickness(0) : new Thickness(28,0,28,0);
+        Wave.Margin = new Thickness(0);
         Record.Background = Busy ? Brushes.Firebrick : (Brush)Resources["Pale"];
         Record.Foreground = Busy ? Brushes.White : (Brush)Resources["PaleText"];
         State.Text = setup != null ? "Preparing…" : Saved ? (current.Complete ? "Saved" : "Partial session") : "Ready";
@@ -503,6 +508,7 @@ public partial class MainWindow : Window
         using var runner = job = new Recording
         {
             Options = preferences,
+            SplitTracks = file == null && mode is 2 or 4,
             ResumeMs = s.Duration,
             Preview = file == null ? text => Dispatcher.Invoke(() => ShowDraft(text)) : null
         };

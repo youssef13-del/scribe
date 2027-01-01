@@ -20,6 +20,7 @@ internal static class Tests
         {
             var root = Path.Combine(dest, Guid.NewGuid().ToString("N"));
             PipelineChecks.Run(Check);
+            UpgradeChecks.Run(dest,Check);
             StudioChecks.Run(Check);
             StorageChecks.Run(root, Check);
             LibraryTrash.Check(root,Check);
@@ -556,6 +557,7 @@ internal static class Tests
             Check(win.Lines.Items.Count == 2, "search");
             win.Stars.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             Check(win.Lines.Items.Count == 1, "star filter");
+            win.CheckRevisions(Path.Combine(root,Guid.NewGuid().ToString("N")),Check);
             win.Close();
             log.WriteLine("OK " + typeof(Window).Assembly.Location);
             return 0;

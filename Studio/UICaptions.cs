@@ -148,7 +148,8 @@ public partial class MainWindow
             Title="Scribe mini recorder";
             var area=SystemParameters.WorkArea;
             Width=Math.Min(580,area.Width);
-            Height=Math.Min(245,area.Height);
+            Height=Math.Min(184,area.Height);
+            panel.BorderBrush=(Brush)studio.Resources["RailEdge"]; panel.BorderThickness=new Thickness(1);
             Left=Math.Max(area.Left,area.Right-Width-18);
             Top=Math.Max(area.Top,area.Bottom-Height-18);
             Update();
@@ -179,6 +180,7 @@ public partial class MainWindow
             string next = preview.Length > 0 ? (final.Length == 0 ? preview : final + "\n" + preview) : final;
             if (next.Length == 0)
                 next = runner == null ? SourceName(studio.SourceBox.SelectedIndex) : "Listening…";
+            if(studio.HealthNotice.Visibility==Visibility.Visible) next=studio.HealthNotice.Text+"\n"+next;
             bool changed = words.Text != next;
             if (changed) words.Text = next;
             string translated = "", label = "";

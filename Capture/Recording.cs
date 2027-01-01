@@ -233,10 +233,14 @@ sealed class Recording : IDisposable
                 prior = PauseGeneration;
                 if (((prior & 1) != 0) == value) return;
             } while (Interlocked.CompareExchange(ref pauseGeneration, unchecked(prior+1), prior) != prior);
+            Health.Reset();
         }
     }
     public volatile int Elapsed;
     public volatile float Level;
+    internal (short[] Mic,short[] Output,int Epoch)? Pair;
+    internal bool SplitTracks { get; init; }
+    internal readonly SignalWatch Health=new();
     public volatile int Pending;
     public volatile int Processed;
     public volatile int MediaDuration;
@@ -310,6 +314,9 @@ sealed class Recording : IDisposable
             try
             {
                 using var wave = saveAudio ? new WaveSink(session.AudioPath) : null;
+                bool split = wave != null && SplitTracks && file == null && Options.Tracks;
+                using var micTrack = split ? new WaveSink(Path.Combine(session.Folder,"microphone.wav")) : null;
+                using var outputTrack = split ? new WaveSink(Path.Combine(session.Folder,"playback.wav")) : null;
                 var splitter = new Splitter(file != null, chunk =>
                 {
                     if (chunk.IsDraft)
@@ -368,6 +375,16 @@ sealed class Recording : IDisposable
                         }
                         if (Elapsed >= 23 * 3600000)
                             throw new InvalidOperationException("Session limit reached. Start a new session.");
+                        if(Pair is { } pair)
+                        {
+                            if(pair.Epoch!=PauseGeneration || (pair.Epoch&1)!=0) return;
+                            if(split)
+                            {
+                                micTrack!.Write(pair.Mic.Length==samples.Length ? pair.Mic : pair.Mic[..samples.Length]);
+                                outputTrack!.Write(pair.Output.Length==samples.Length ? pair.Output : pair.Output[..samples.Length]);
+                            }
+                        }
+                        if(file==null && Options.Monitor) Health.Observe(samples);
                         wave?.Write(samples);
                         if (skip > 0)
                         {

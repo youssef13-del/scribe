@@ -12,8 +12,8 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;engine/**;vibe-engine/**;nano-engine/**;translator-engine/**;Installer/**</DefaultItemExcludes>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Scribe.ico</ApplicationIcon>
-    <Version>1.1.2</Version>
-    <InformationalVersion>1</InformationalVersion>
+    <Version>1.1.3</Version>
+    <InformationalVersion>1.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Scribe</Product>
     <Deterministic>true</Deterministic>
@@ -23,6 +23,7 @@
     <RepositoryUrl>https://github.com/youssef13-del/scribe</RepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="ReleaseSigned" Value="true" Condition="'$(SCRIBE_SIGNING_THUMBPRINT)' != ''" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
     <Content Include="docs\NAudio.txt;docs\Studio.md" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="Recognition\refine.py" CopyToOutputDirectory="PreserveNewest"/>

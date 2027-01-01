@@ -169,8 +169,8 @@ public partial class MainWindow
                         if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
                             continue;
                         used += info.Length;
-                        if (name == "audio.wav")
-                            audio = info.Length;
+                        if (name.EndsWith(".wav",StringComparison.OrdinalIgnoreCase))
+                            audio += info.Length;
                     }
                     return new
                     {
@@ -200,7 +200,7 @@ public partial class MainWindow
         remove.Click += (_, _) =>
         {
             if (scan != null || list.SelectedValue is not Session s || Busy || !sessions.Contains(s) ||
-               MessageBox.Show(dialog, $"Permanently remove the replay audio for “{s.Title}”?", "Remove replay audio", MessageBoxButton.YesNo,
+               MessageBox.Show(dialog, $"Permanently remove all replay and separate audio tracks for “{s.Title}”?", "Remove replay audio", MessageBoxButton.YesNo,
                    MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             try
@@ -210,6 +210,9 @@ public partial class MainWindow
                     throw new IOException("Invalid session path.");
                 if (s == current)
                     player.Close();
+                Library.CheckSessionFiles(s.Folder);
+                File.Delete(Path.Combine(s.Folder,"microphone.wav"));
+                File.Delete(Path.Combine(s.Folder,"playback.wav"));
                 File.Delete(s.AudioPath);
                 if (s == current)
                     LoadSession(s);

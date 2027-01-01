@@ -448,6 +448,7 @@ public partial class MainWindow
         }
         switch (e.Key)
         {
+            case Key.K: SearchAllClick(sender,e); break;
             case Key.Z when Keyboard.FocusedElement is not TextBox:
                 StepEdit(false);
                 break;
@@ -495,7 +496,7 @@ public partial class MainWindow
         e.Handled = true;
     }
     void HelpClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "F2    Rename session\nEsc    Clear filters\nCtrl+B    Toggle library\nCtrl+N    New session\nCtrl+O    Import audio or video\nCtrl+R    Record / stop\nCtrl+P    Pause / resume\nCtrl+F    Find text\nCtrl+S    Export full transcript\nCtrl+H    Replace text\nCtrl+Z / Ctrl+Y    Undo / redo\nCtrl+L    Highlight selected line\n\n" +
+        "F2    Rename session\nEsc    Clear filters\nCtrl+B    Toggle library\nCtrl+N    New session\nCtrl+O    Import audio or video\nCtrl+R    Record / stop\nCtrl+P    Pause / resume\nCtrl+K    Search all transcripts\nCtrl+F    Find text\nCtrl+S    Export full transcript\nCtrl+H    Replace text\nCtrl+Z / Ctrl+Y    Undo / redo\nCtrl+L    Highlight selected line\n\n" +
         "Select computer audio to transcribe whatever plays through the default output. Choose Microphone for the default input. Obtain permission before recording others.\n\n" +
         "Choose Save audio before recording or importing for replay. Click a timestamp to listen. Double-click text to correct it or add a speaker. Copy respects search and star filters.\n\n" +
         "Transcription runs on this PC and detects the spoken language automatically. Recognition can lag behind speech. Review the text and subtitle timing before sharing.", "Scribe \u00b7 Quick guide");

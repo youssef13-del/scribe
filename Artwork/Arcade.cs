@@ -155,13 +155,13 @@ public partial class MainWindow
     }
     void ArcadePlayback()
     {
-        bool active=(!Saved || job!=null) && IsLoaded && IsVisible && WindowState!=WindowState.Minimized && !closed &&
+        bool active=!Saved && job==null && IsLoaded && IsVisible && WindowState!=WindowState.Minimized && !closed &&
             SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast &&
             viewPrefs.Motion is {Enabled:true,Intensity:>0} && job?.Paused!=true;
         if (active && !arcadeClock.IsEnabled) arcadeWatch.Restart();
         arcadeClock.IsEnabled=active;
         Deck.Running=job!=null;
-        Deck.Visibility=ShowIf(!Saved || job!=null);
+        Deck.Visibility=ShowIf(!Saved && job==null);
         Deck.InvalidateVisual();
     }
     void ArcadeFrame(object? sender,EventArgs e)

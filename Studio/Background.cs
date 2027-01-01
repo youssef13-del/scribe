@@ -137,6 +137,14 @@ public partial class MainWindow
                 a.GetProperty("name").GetString()==$"Scribe-{v}-Offline-Setup.exe");
             if (asset.ValueKind!=JsonValueKind.Object || !asset.TryGetProperty("digest",out var digest) ||
                 digest.GetString() is not string hash || !Regex.IsMatch(hash,@"^sha256:[a-fA-F0-9]{64}$")) return;
+            bool signed=typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute),false)
+                .OfType<System.Reflection.AssemblyMetadataAttribute>().Any(a=>a.Key=="ReleaseSigned" && a.Value=="true");
+            if(!signed)
+            {
+                if(Confirm($"Build {v} is available. This installation is unsigned. Open the GitHub release to update manually?"))
+                    Process.Start(new ProcessStartInfo("https://github.com/youssef13-del/scribe/releases/latest"){UseShellExecute=true});
+                return;
+            }
             if (!Confirm($"Download the Scribe {v} installer and verify its publisher?")) return;
             var link=asset.GetProperty("browser_download_url").GetString();
             if (link==null || !link.StartsWith("https://github.com/youssef13-del/scribe/releases/download/",StringComparison.Ordinal)) return;
@@ -174,10 +182,12 @@ public partial class MainWindow
             using var check=Process.Start(verify) ?? throw new IOException("Could not verify signatures.");
             await check.WaitForExitAsync(limit.Token);
             if (check.ExitCode!=0) throw new IOException("Update requires matching signed releases.");
-            if (!closed && preferences.Updates && Confirm("Installer verified. Open its folder? Close Scribe before installing."))
+            if (IdleForAutomation && preferences.Updates && Confirm("Installer verified. Close Scribe and open setup?"))
             {
-                Process.Start(new ProcessStartInfo(dir.FullName){UseShellExecute=true});
+                if(!IdleForAutomation || !Save())return;
+                Process.Start(new ProcessStartInfo(path){UseShellExecute=false});
                 keep=true;
+                Close();
             }
         }
         finally { if (!keep) File.Delete(path); }

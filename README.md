@@ -1,4 +1,4 @@
-# Scribe 1 for Windows
+# Scribe 1.1 for Windows
 
 [Download the offline installer](https://github.com/youssef13-del/scribe/releases/latest) · [Studio guide](docs/Studio.md) · [Build from source](#build-from-source)
 
@@ -7,6 +7,14 @@ Record meetings and turn audio or video files into searchable transcripts. Revie
 **Windows 11 x64** · **14 speech languages** · **Offline after installation**
 
 ![Scribe recording studio with the default black theme](brand/studio.png)
+
+## New in 1.1
+
+- **Ctrl+K** searches phrases, annotations and speaker names across sessions. Select a result to jump to its timestamp.
+- **Tools → Revision history** restores edits after reopening a session. The local history can retain previous text, including removed phrases.
+- **Settings → Recording** enables separate microphone and playback tracks for Meeting or App + mic. Select **Save audio for replay** as well. Open the session folder from Tools.
+- **Settings → Models** downloads the optional speaker model once. Choose **Tools → Label speakers** on a saved recording, review the estimated groups and name them. No Python setup is required.
+- The live waveform shows incoming levels. Silence and clipping warnings appear above the recorder. Open **View → Mini recorder** for floating captions.
 
 ## Appearance
 
@@ -125,7 +133,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1.3-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 
