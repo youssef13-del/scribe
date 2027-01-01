@@ -2,9 +2,11 @@
 
 # Scribe for Windows
 
-Turn a meeting, a lecture or a video into a searchable, timestamped transcript. Scribe can listen to your microphone or computer audio as you work, or transcribe a queue of local files. Review the text alongside the audio and export a document or subtitles.
+**Scribe 1.1.0** • See [Studio features and verification](docs/Studio.md) for meeting capture, automation, optional word alignment, speaker labels and system requirements.
 
-**Windows 11 x64** · **14 languages** · **Offline after installation** · **CPU only**
+Turn a meeting, a lecture or a video into a searchable, timestamped transcript. Scribe can listen to your microphone, computer audio or both as you work, or transcribe a queue of local files. Review the text alongside the audio and export a document or subtitles.
+
+**Windows 11 x64** · **14 languages** · **Offline after installation** · **CPU by default**
 
 [Install Scribe](#install-scribe) · [First transcript](#first-transcript) · [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting) · [Build from source](#build-from-source)
 
@@ -12,7 +14,7 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 
 ## Features
 
-- Live microphone and computer-audio transcription, plus batch audio and video imports.
+- Record a microphone, computer output, an application or both sides of a meeting. Import files in batches or watch a folder.
 - A searchable library with folders, favorites, tags, preview, bulk selection, Trash, restore and permanent deletion. Name sessions before recording.
 - Timestamped phrase replay, editable transcripts, search, bilingual exports and subtitle formats.
 - Automatic speech-language detection or manual selection; optional offline translation to 100 target languages.
@@ -50,7 +52,7 @@ Use **View > ASCII artwork gallery** to select a design. Set colors and intensit
 
 ## Install Scribe
 
-1. From [GitHub releases](https://github.com/youssef13-del/scribe/releases/latest), obtain the `Scribe-1.0.0-Offline-Setup.exe` installer.
+1. From [GitHub releases](https://github.com/youssef13-del/scribe/releases/latest), obtain the `Scribe-1.1.0-Offline-Setup.exe` installer.
 2. Run the installer and choose **Install and open**. Scribe installs for your Windows account in `%LOCALAPPDATA%\Programs\Scribe`.
 3. Choose **Computer audio** or **Microphone**. You can disconnect from the internet before the first launch.
 
@@ -90,7 +92,7 @@ The offline installer includes the speech and translation models, inference engi
 
 Scribe automatically detects Arabic, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Mandarin, Polish, Portuguese, Spanish and Vietnamese.
 
-One local model handles live speech and imports. Scribe adjusts for level, noise and speech rate. Drafts wait for agreement between recognition passes, so latency varies with CPU load and the audio itself. Timing is per phrase. Scribe does not automatically identify speakers.
+One local model handles live speech and imports. Scribe adjusts for level, noise and speech rate. Drafts wait for agreement between recognition passes, so latency varies with CPU load and the audio itself. Timing is per phrase. Use the optional refinement worker for speaker labels after recording.
 
 Review names, numbers and subtitle timing before sharing. Overlapping voices, singing, music, echo, clipping and extreme speeds can cause missing or incorrect words. A clearer original recording usually helps more than replaying a compressed copy.
 
@@ -99,7 +101,7 @@ Review names, numbers and subtitle timing before sharing. Overlapping voices, si
 - Obtain permission before recording. Audio and transcripts are processed on your PC.
 - Sessions live in `%LOCALAPPDATA%\Scribe\sessions`. Optional replay audio uses about 115 MB per hour. Each session can run for up to 23 hours.
 - Scribe leaves imported files intact. Interrupted imports retain the original path. Keep the file in place to resume in a new session while preserving the partial transcript.
-- Local sessions and exports are unencrypted. A password-protected archive encrypts only that archive. Keep the password and a backup in a safe place.
+- New sessions default to unencrypted storage. Enable Windows EFS in settings for future sessions. Exports remain unencrypted. A password-protected archive encrypts only that archive. Keep the password and a backup in a safe place.
 
 ## Troubleshooting
 
@@ -121,7 +123,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.0.0-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1.0-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 
@@ -134,10 +136,10 @@ Test output stays under `obj`. Keep recordings, transcripts, model caches and si
 
 ### Source guide
 
-- [MainWindow.xaml](MainWindow.xaml) and [Editor.cs](Editor.cs) define the WPF studio and editing commands.
-- [Audio.cs](Audio.cs), [Recording.cs](Recording.cs) and [Imports.cs](Imports.cs) handle capture and file processing.
-- [Engine.cs](Engine.cs) and [NanoWorker.cs](NanoWorker.cs) run native inference in a separate process.
-- [Tests.cs](Tests.cs) contains the self-test entry point. [Installer](Installer) contains the Windows setup sources.
+- [MainWindow.xaml](MainWindow.xaml) and [Editor.cs](Studio/Editor.cs) define the WPF studio and editing commands.
+- [Audio.cs](Capture/Audio.cs), [Recording.cs](Capture/Recording.cs) and [Imports.cs](Studio/Imports.cs) handle capture and file processing.
+- [Engine.cs](Recognition/Engine.cs) and [NanoWorker.cs](Recognition/NanoWorker.cs) run native inference in a separate process.
+- [Tests.cs](Tests/Tests.cs) contains the self-test entry point. [Installer](Installer) contains the Windows setup sources.
 
 ## Components and licensing
 

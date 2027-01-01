@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     {
         root = storage ?? Library.Root;
         InitializeComponent();
+        if (storage == null) Loaded += (_, _) => ConfigureBackground();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         SizeChanged += (_, e) =>
@@ -245,8 +246,7 @@ public partial class MainWindow : Window
         if (replay)
         {
             Timeline.Maximum = Math.Max(1, s.Duration);
-            player.Open(new Uri(s.AudioPath));
-            SetSpeed();
+            // Open the device only when playback is requested.
         }
         loading = false;
         RefreshHistory();
@@ -450,6 +450,9 @@ public partial class MainWindow : Window
                 return;
             LoadSession(new());
         }
+        int mode = SourceBox.SelectedIndex;
+        using var selectedApp = file == null && mode >= 3 ? PickApp() : null;
+        if (file == null && mode >= 3 && selectedApp == null) return;
         if (!await Prepare() || closeWhenDone)
             return;
         bool mic = file == null && SourceBox.SelectedIndex == 1, audio = KeepAudio.IsChecked == true;
@@ -457,7 +460,7 @@ public partial class MainWindow : Window
         var s = new Session
         {
             Title = DraftTitle(file),
-            Source = file == null ? (mic ? "Microphone" : "Computer audio") : Path.GetFileName(file),
+            Source = file == null ? SourceName(mode) + (selectedApp == null ? "" : " · " + selectedApp.ProcessName) : Path.GetFileName(file),
             Language = resume?.Language ?? SpokenCode,
             Translate = resume?.Translate ?? TranslationOn.IsChecked == true,
             TargetLanguage = resume?.TargetLanguage ?? TargetCode,
@@ -477,6 +480,7 @@ public partial class MainWindow : Window
         }
         try
         {
+            if (preferences.Encrypt) ProtectFolder(s.Folder);
             Library.Save(s);
             if (file != null)
                 ImportSource.Store(s, file);
@@ -525,7 +529,7 @@ public partial class MainWindow : Window
             }), (emit, token) =>
             {
                 if (file == null)
-                    Audio.Capture(mic, emit, token);
+                    Audio.Record(mode, runner, selectedApp, emit, token, message => Dispatcher.BeginInvoke(new Action(() => Status.Text = message)));
                 else
                     Audio.Decode(file, emit, token, ms => runner.MediaDuration = ms);
             }, live.RecognizeAsync);

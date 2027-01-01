@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -11,7 +12,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;engine/**;vibe-engine/**;nano-engine/**;translator-engine/**;Installer/**</DefaultItemExcludes>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Scribe.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Scribe</Product>
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -20,6 +21,9 @@
     <RepositoryUrl>https://github.com/youssef13-del/scribe</RepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
+    <Content Include="docs\NAudio.txt;docs\Studio.md" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="Recognition\refine.py" CopyToOutputDirectory="PreserveNewest"/>
     <EmbeddedResource Include="Angel.tones" LogicalName="Scribe.Angel.tones"/>
     <EmbeddedResource Include="Gallery\*.tones" LogicalName="Scribe.Gallery.%(Filename).tones"/>
     <Content Include="translator-engine\encoder.onnx;translator-engine\decoder.onnx;translator-engine\tokenizer.json;translator-engine\NOTICES.txt;translator-engine\SHA256SUMS.txt;translator-engine\Apache-2.0.txt" CopyToOutputDirectory="PreserveNewest"/>

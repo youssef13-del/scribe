@@ -2,12 +2,12 @@ namespace Scribe;
 
 // Synchronous entry points for worker threads. All COM objects stay on their creating thread.
 // The sink receives owned, mono 16 kHz PCM arrays, never a pointer into a driver buffer.
-internal static class Audio
+public static partial class Audio
 {
     const int Rate = 16000;
     const uint FirstAudio = 0xfffffffd, AllStreams = 0xfffffffe;
 
-    public static void Decode(string path, Action<short[]> emit, CancellationToken token, Action<int>? duration = null)
+    internal static void Decode(string path, Action<short[]> emit, CancellationToken token, Action<int>? duration = null)
     {
         token.ThrowIfCancellationRequested();
         path = Path.GetFullPath(path);
@@ -192,7 +192,7 @@ internal static class Audio
         void Unlock();
     }
 
-    public static void Capture(bool mic, Action<short[]> emit, CancellationToken token)
+    static void Capture(bool mic, string id, int pid, Action<short[]> emit, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         IDevices? devices = null;
@@ -203,9 +203,18 @@ internal static class Audio
         try
         {
             devices = (IDevices)new DeviceEnumerator();
-            devices.GetDefaultAudioEndpoint(mic ? 1 : 0, 0, out device);
+            if (pid != 0)
+            {
+                client = ProcessClient(pid);
+                mix = Marshal.AllocCoTaskMem(Marshal.SizeOf<WaveFormat>());
+                Marshal.StructureToPtr(new WaveFormat { Tag=1, Channels=2, SamplesPerSec=44100, BytesPerSec=176400, Align=4, Bits=16 }, mix, false);
+            }
+            else
+            {
+            devices.GetDevice(id, out device);
             device.Activate(typeof(IClient).GUID, 23, 0, out client);
             client.GetMixFormat(out mix);
+            }
             var converter = new Converter(mix);
             const int Loopback = 0x20000;
             // Shared mode, 200 ms of headroom. Poll well before the buffer fills.
@@ -228,7 +237,7 @@ internal static class Audio
         catch (COMException e)
         {
             string source = mic ? "microphone" : "playback device";
-            throw new InvalidOperationException($"Cannot record from the default {source} (0x{e.HResult:X8}). Check Windows Sound settings and restart recording.", e);
+            throw new InvalidOperationException($"Cannot record from the selected {source} (0x{e.HResult:X8}). Check Windows Sound settings and restart recording.", e);
         }
         finally
         {
@@ -388,6 +397,7 @@ internal static class Audio
     {
         void EnumAudioEndpoints();
         void GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
+        void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IDevice device);
     }
 
     [ComImport, Guid("d666063f-1587-4e43-81f1-b948e807363f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

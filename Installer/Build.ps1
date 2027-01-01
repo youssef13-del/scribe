@@ -27,7 +27,8 @@ try {
             if ($files -notcontains "translator-engine\$name") { throw "Missing translator-engine\$name" }
         }
         foreach ($lib in "Scribe.exe","Scribe.dll","Scribe.deps.json","Scribe.runtimeconfig.json",
-            "Microsoft.ML.OnnxRuntime.dll","onnxruntime.dll","System.Numerics.Tensors.dll"){
+            "Microsoft.ML.OnnxRuntime.dll","onnxruntime.dll","System.Numerics.Tensors.dll",
+            "NAudio.Wasapi.dll","NAudio.Core.dll","Recognition\refine.py","docs\NAudio.txt","docs\Studio.md"){
             if ($files -notcontains $lib){throw "Missing $lib"}
         }
         [IO.File]::WriteAllLines("$stage\files.txt",[string[]]$files)

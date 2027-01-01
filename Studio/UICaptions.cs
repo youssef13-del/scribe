@@ -172,7 +172,7 @@ public partial class MainWindow
             var final = entries.Count > 0 ? entries[^1].Display : "";
             string next = preview.Length > 0 ? (final.Length == 0 ? preview : final + "\n" + preview) : final;
             if (next.Length == 0)
-                next = runner == null ? (studio.SourceBox.SelectedIndex == 1 ? "Microphone" : "Computer audio") : "Listening…";
+                next = runner == null ? SourceName(studio.SourceBox.SelectedIndex) : "Listening…";
             bool changed = words.Text != next;
             if (changed) words.Text = next;
             string translated = "", label = "";

@@ -1,0 +1,52 @@
+name: Windows verification
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    paths: [Scribe.csproj]
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: python -B Tests/test_refine.py
+      - name: Build, extract and test installer
+        shell: powershell
+        run: .\Release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scribe-Windows-installer
+          path: dist/Scribe-1.1.0-Offline-Setup.exe
+          compression-level: 0
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics
+          path: obj/verify-*/checks/tests.log
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: studio
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scribe-Windows-installer
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Scribe-1.1.0-Offline-Setup.exe > SHA256SUMS.txt
+          gh release create v1.1.0 Scribe-1.1.0-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Scribe 1.1.0 for Windows" --notes "Windows 11 x64. Includes meeting recording, subtitle editing, local summaries and folder monitoring. Unsigned installer. Word timing, GPU refinement and speaker labels require optional local models. See docs/Studio.md for setup."

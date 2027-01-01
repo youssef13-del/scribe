@@ -338,6 +338,7 @@ public partial class MainWindow
     {
         if (phraseClock.IsEnabled) { PauseReplay(); return; }
         if (!PhrasePlay.IsEnabled || Lines.SelectedItem is not Line line || Busy) return;
+        EnsurePlayback();
         Timeline.Value = line.Start;
         player.Position = TimeSpan.FromMilliseconds(Timeline.Value);
         phraseEnd = Math.Min(line.End,Timeline.Maximum);
@@ -348,6 +349,13 @@ public partial class MainWindow
         phraseClock.Tick += CheckPhrase;
         phraseClock.Start();
     }
+    void EnsurePlayback()
+    {
+        if (player.Source != null) return;
+        player.Open(new Uri(current.AudioPath));
+        SetSpeed();
+        player.Position = TimeSpan.FromMilliseconds(Timeline.Value);
+    }
     void PlayClick(object sender, RoutedEventArgs e)
     {
         if (playing)
@@ -356,6 +364,7 @@ public partial class MainWindow
         }
         else
         {
+            EnsurePlayback();
             player.Play();
             playing = true;
             Play.Content = "Pause";
@@ -386,7 +395,7 @@ public partial class MainWindow
             return;
         ReplayMarker();
         PositionText.Text = Session.Clock((int)e.NewValue);
-        if (!ticking)
+        if (!ticking && player.Source != null)
         {
             if (phraseClock.IsEnabled) PauseReplay();
             player.Position = TimeSpan.FromMilliseconds(e.NewValue);

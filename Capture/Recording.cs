@@ -26,7 +26,7 @@ sealed class WaveSink : IDisposable
     public void Write(short[] samples)
     {
         writer.Write(MemoryMarshal.AsBytes(samples.AsSpan()));
-        if (writer.BaseStream.Position - checkpoint >= 64000)
+        if (writer.BaseStream.Position - checkpoint >= 32000)
             Flush();
     }
     public void Flush()
@@ -219,7 +219,22 @@ class Splitter(bool file, Action<Chunk> send, Func<bool>? backlogged = null, Fun
 sealed class Recording : IDisposable
 {
     readonly CancellationTokenSource stop = new(), cancel = new();
-    public volatile bool Paused;
+    // A generation change invalidates mixed audio queued before a pause or resume.
+    int pauseGeneration;
+    public int PauseGeneration => Volatile.Read(ref pauseGeneration);
+    public bool Paused
+    {
+        get => (PauseGeneration & 1) != 0;
+        set
+        {
+            int prior;
+            do
+            {
+                prior = PauseGeneration;
+                if (((prior & 1) != 0) == value) return;
+            } while (Interlocked.CompareExchange(ref pauseGeneration, unchecked(prior+1), prior) != prior);
+        }
+    }
     public volatile int Elapsed;
     public volatile float Level;
     public volatile int Pending;
@@ -334,7 +349,9 @@ sealed class Recording : IDisposable
                 {
                     source(samples =>
                     {
-                        stop.Token.ThrowIfCancellationRequested();
+                        // A normal live stop still drains frames captured before cancellation.
+                        if (file != null) stop.Token.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();
                         if (Paused)
                         {
                             Level = 0;

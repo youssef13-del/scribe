@@ -20,6 +20,7 @@ internal static class Tests
         {
             var root = Path.Combine(dest, Guid.NewGuid().ToString("N"));
             PipelineChecks.Run(Check);
+            StudioChecks.Run(Check);
             StorageChecks.Run(root, Check);
             LibraryTrash.Check(root,Check);
             var stressRoot = root + "-stress";
@@ -383,6 +384,7 @@ internal static class Tests
             var pdf = Path.Combine(dest, "sample.pdf");
             EditorDocuments.Write(pdf, "pdf", s);
             Check(File.ReadAllBytes(pdf).AsSpan().StartsWith("%PDF-"u8), "PDF export");
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
             var win = new MainWindow(root);
             void Render(string filename, int width, int height, Window? target = null)
             {
