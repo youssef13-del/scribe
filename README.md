@@ -4,9 +4,9 @@
 
 **Scribe 1.1.0** • See [Studio features and verification](docs/Studio.md) for meeting capture, automation, optional word alignment, speaker labels and system requirements.
 
-Turn a meeting, a lecture or a video into a searchable, timestamped transcript. Scribe can listen to your microphone or computer audio as you work, or transcribe a queue of local files. Review the text alongside the audio and export a document or subtitles.
+Turn a meeting, a lecture or a video into a searchable, timestamped transcript. Scribe can listen to your microphone, computer audio or both as you work, or transcribe a queue of local files. Review the text alongside the audio and export a document or subtitles.
 
-**Windows 11 x64** · **14 languages** · **Offline after installation** · **CPU only**
+**Windows 11 x64** · **14 languages** · **Offline after installation** · **CPU by default**
 
 [Install Scribe](#install-scribe) · [First transcript](#first-transcript) · [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting) · [Build from source](#build-from-source)
 
@@ -14,7 +14,7 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 
 ## Features
 
-- Live microphone and computer-audio transcription, plus batch audio and video imports.
+- Record a microphone, computer output, an application or both sides of a meeting. Import files in batches or watch a folder.
 - A searchable library with folders, favorites, tags, preview, bulk selection, Trash, restore and permanent deletion. Name sessions before recording.
 - Timestamped phrase replay, editable transcripts, search, bilingual exports and subtitle formats.
 - Automatic speech-language detection or manual selection; optional offline translation to 100 target languages.

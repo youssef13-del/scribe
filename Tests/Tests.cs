@@ -8,7 +8,6 @@ internal static class Tests
 {
     public static int Run(string dest)
     {
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         Directory.CreateDirectory(dest);
         using var log = new StreamWriter(Path.Combine(dest, "tests.log")) { AutoFlush = true };
         void Check(bool condition, string msg)
@@ -385,6 +384,7 @@ internal static class Tests
             var pdf = Path.Combine(dest, "sample.pdf");
             EditorDocuments.Write(pdf, "pdf", s);
             Check(File.ReadAllBytes(pdf).AsSpan().StartsWith("%PDF-"u8), "PDF export");
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
             var win = new MainWindow(root);
             void Render(string filename, int width, int height, Window? target = null)
             {
