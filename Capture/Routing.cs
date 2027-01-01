@@ -8,7 +8,7 @@ public static partial class Audio
     internal static List<Endpoint> Devices(bool mic)
     {
         var result = new List<Endpoint> { new("", "Follow Windows default") };
-        using var devices = new MMDeviceEnumerator();
+        using var devices = OpenEndpoints();
         foreach (var d in devices.EnumerateAudioEndPoints(mic ? DataFlow.Capture : DataFlow.Render, DeviceState.Active))
             using (d)
             {
@@ -20,7 +20,7 @@ public static partial class Audio
 
     static string DefaultId(bool mic)
     {
-        using var devices = new MMDeviceEnumerator();
+        using var devices = OpenEndpoints();
         var flow=mic ? DataFlow.Capture : DataFlow.Render;
         using var device = devices.GetDefaultAudioEndpoint(flow, Role.Console);
         return device.ID;

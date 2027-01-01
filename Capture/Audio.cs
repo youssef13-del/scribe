@@ -1,3 +1,5 @@
+using NAudio.CoreAudioApi;
+
 namespace Scribe;
 
 // Synchronous entry points for worker threads. All COM objects stay on their creating thread.
@@ -195,38 +197,29 @@ public static partial class Audio
     static void Capture(bool mic, string id, int pid, Action<short[]> emit, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        IDevices? devices = null;
-        IDevice? device = null;
-        IClient? client = null;
-        ICapture? capture = null;
-        nint mix = 0;
         try
         {
-            if (pid != 0)
-            {
-                client = ProcessClient(pid);
-                mix = Marshal.AllocCoTaskMem(Marshal.SizeOf<WaveFormat>());
-                Marshal.StructureToPtr(new WaveFormat { Tag=1, Channels=2, SamplesPerSec=44100, BytesPerSec=176400, Align=4, Bits=16 }, mix, false);
-            }
-            else
-            {
-                devices = OpenEndpoints();
-                devices.GetDevice(id, out device);
-                device.Activate(typeof(IClient).GUID, 23, 0, out client);
-                client.GetMixFormat(out mix);
-            }
-            var converter = new Converter(mix);
-            const int Loopback = 0x20000;
-            // Shared mode, 200 ms of headroom. Poll well before the buffer fills.
-            client.Initialize(0, mic ? 0 : Loopback, 2_000_000, 0, mix, 0);
-            client.GetService(typeof(ICapture).GUID, out capture);
+            // One managed COM implementation for discovery, settings and capture.
+            // Process loopback activates its own client without opening any endpoint.
+            using var devices = pid == 0 ? OpenEndpoints() : null;
+            using var device = devices?.GetDevice(id);
+            using var client = pid == 0 ? device!.AudioClient : new AudioClient(ProcessClient(pid));
+            var format = pid == 0 ? client.MixFormat : new NAudio.Wave.WaveFormat(44100,16,2);
+            var mix = NAudio.Wave.WaveFormat.MarshalToPtr(format);
+            Converter converter;
+            try { converter = new Converter(mix); }
+            finally { Marshal.FreeHGlobal(mix); }
+            client.Initialize(AudioClientShareMode.Shared, mic ? 0 : AudioClientStreamFlags.Loopback,
+                2_000_000, 0, format, Guid.Empty);
+            var capture = client.AudioCaptureClient;
             token.ThrowIfCancellationRequested();
             client.Start();
-            try
+            try { Pump(capture, converter, emit, token); }
+            finally
             {
-                Pump(capture, converter, emit, token);
+                try { client.Stop(); }
+                catch(COMException) when(token.IsCancellationRequested) { }
             }
-            finally { client.Stop(); }
         }
         catch (UnauthorizedAccessException e)
         {
@@ -239,25 +232,16 @@ public static partial class Audio
             string source = mic ? "microphone" : "playback device";
             throw new InvalidOperationException($"Cannot record from the selected {source} (0x{e.HResult:X8}). Check Windows Sound settings and restart recording.", e);
         }
-        finally
-        {
-            if (mix != 0)
-                Marshal.FreeCoTaskMem(mix);
-            Release(capture);
-            Release(client);
-            Release(device);
-            Release(devices);
-        }
     }
 
-    static void Pump(ICapture capture, Converter converter, Action<short[]> emit, CancellationToken token)
+    static void Pump(AudioCaptureClient capture, Converter converter, Action<short[]> emit, CancellationToken token)
     {
         Stopwatch clock = Stopwatch.StartNew();
         long sent = 0;
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            capture.GetNextPacketSize(out uint next);
+            int next=capture.GetNextPacketSize();
             if (next == 0)
             {
                 // During silence WASAPI loopback can stop producing packets entirely.
@@ -273,13 +257,13 @@ public static partial class Audio
                 token.WaitHandle.WaitOne(8);
                 continue;
             }
-            capture.GetBuffer(out nint data, out uint frames, out uint flags, 0, 0);
+            var data=capture.GetBuffer(out int frames,out var flags);
             if (frames == 0)
                 continue;
             short[] block;
             try
             {
-                block = converter.Convert(data, checked((int)frames), (flags & 2) != 0);
+                block = converter.Convert(data, frames, (flags & AudioClientBufferFlags.Silent) != 0);
             }
             finally { capture.ReleaseBuffer(frames); }
             if (block.Length > 0)
@@ -387,78 +371,24 @@ public static partial class Audio
         }
     }
 
-    // NAudio already declares the MMDeviceEnumerator COM class. Registering a
-    // second managed coclass for its CLSID makes activation order significant.
-    // Request the IMMDeviceEnumerator interface directly instead.
-    static readonly Guid EndpointClass = new("bcde0395-e52f-467c-8e3d-c4579291692e");
-
-    [DllImport("ole32.dll", ExactSpelling=true)]
-    static extern int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid,
-        [MarshalAs(UnmanagedType.Interface)] out IDevices result);
-
-    static IDevices OpenEndpoints()
-    {
-        const uint InProcessServer = 1;
-        Marshal.ThrowExceptionForHR(CoCreateInstance(EndpointClass, 0, InProcessServer, typeof(IDevices).GUID, out var devices));
-        return devices;
-    }
+    static MMDeviceEnumerator OpenEndpoints() => new();
 
     internal static void CheckEndpointActivation()
     {
-        var devices=OpenEndpoints();
-        try
+        using var devices=OpenEndpoints();
+        foreach(var flow in new[]{DataFlow.Capture,DataFlow.Render})
         {
-            // Exercise the interface without opening a recording stream.
-            // Windows CI may have no endpoint or no running audio service.
-            for(int flow=0;flow<=1;flow++)
+            try
             {
-                try
-                {
-                    devices.GetDefaultAudioEndpoint(flow,0,out var endpoint);
-                    Release(endpoint);
-                }
-                catch(COMException e) when ((uint)e.HResult is 0x80070490u or 0x88890010u or 0x80070422u or 0x800706BAu) { }
+                if(!devices.HasDefaultAudioEndpoint(flow,Role.Console))continue;
+                using var endpoint=devices.GetDefaultAudioEndpoint(flow,Role.Console);
+                using var selected=devices.GetDevice(endpoint.ID);
+                if(selected.ID!=endpoint.ID)throw new InvalidOperationException("Audio endpoint mismatch.");
+            }
+            catch(COMException e) when ((uint)e.HResult is 0x80070490u or 0x88890010u or 0x80070422u or 0x800706BAu)
+            {
+                // No audio service on some headless Windows runners.
             }
         }
-        finally { Release(devices); }
-    }
-
-    [ComImport, Guid("a95664d2-9614-4f35-a746-de8db63617e6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IDevices
-    {
-        void EnumAudioEndpoints();
-        void GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
-        void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IDevice device);
-    }
-
-    [ComImport, Guid("d666063f-1587-4e43-81f1-b948e807363f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IDevice
-    {
-        void Activate(in Guid iid, int context, nint parameters, out IClient client);
-    }
-
-    [ComImport, Guid("1cb9ad4c-dbfa-4c32-b178-c2f568a703b2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IClient
-    {
-        void Initialize(int mode, int flags, long duration, long period, nint format, nint session);
-        void GetBufferSize();
-        void GetStreamLatency();
-        void GetCurrentPadding();
-        void IsFormatSupported();
-        void GetMixFormat(out nint format);
-        void GetDevicePeriod();
-        void Start();
-        [PreserveSig] int Stop();
-        void Reset();
-        void SetEventHandle();
-        void GetService(in Guid iid, out ICapture capture);
-    }
-
-    [ComImport, Guid("c8adbd64-e71e-48a0-a4de-185c395cd317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface ICapture
-    {
-        void GetBuffer(out nint data, out uint frames, out uint flags, nint position, nint qpc);
-        void ReleaseBuffer(uint frames);
-        void GetNextPacketSize(out uint frames);
     }
 }

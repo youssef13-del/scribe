@@ -1,3 +1,4 @@
+using NAudio.CoreAudioApi.Interfaces;
 namespace Scribe;
 
 public static partial class Audio
@@ -43,14 +44,14 @@ public static partial class Audio
     static extern void ActivateAudioInterfaceAsync(string path, in Guid iid, in ActivationBlob parameters,
         ICompletion handler, out IOperation operation);
 
-    static unsafe IClient ProcessClient(int pid)
+    static unsafe IAudioClient ProcessClient(int pid)
     {
         // AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, PID, INCLUDE_TARGET_PROCESS_TREE
         int* args = stackalloc int[] { 1, pid, 0 };
         var blob = new ActivationBlob { Type = 65, Size = 12, Data = (nint)args };
         var handler = new Completion();
-        ActivateAudioInterfaceAsync(@"VAD\Process_Loopback", typeof(IClient).GUID, blob, handler, out var operation);
-        try { return (IClient)handler.Ready.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(); }
+        ActivateAudioInterfaceAsync(@"VAD\Process_Loopback", typeof(IAudioClient).GUID, blob, handler, out var operation);
+        try { return (IAudioClient)handler.Ready.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(); }
         finally { Release(operation); GC.KeepAlive(handler); }
     }
 }
