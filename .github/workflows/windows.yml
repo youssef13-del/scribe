@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
-    paths: [Scribe.csproj]
+    branches: [main, scribe-1.1.1]
+    paths-ignore: ['**/*.md', 'brand/**']
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -26,9 +26,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Scribe-Windows-installer
-          path: dist/Scribe-1.1.0-Offline-Setup.exe
+          path: dist/Scribe-1.1.1-Offline-Setup.exe
           compression-level: 0
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-previews
+          path: obj/verify-*/checks/*.png
+          retention-days: 3
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -48,5 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum Scribe-1.1.0-Offline-Setup.exe > SHA256SUMS.txt
-          gh release create v1.1.0 Scribe-1.1.0-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Scribe 1.1.0 for Windows" --notes "Windows 11 x64. Includes meeting recording, subtitle editing, local summaries and folder monitoring. Unsigned installer. Word timing, GPU refinement and speaker labels require optional local models. See docs/Studio.md for setup."
+          if gh release view v1.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          sha256sum Scribe-1.1.1-Offline-Setup.exe > SHA256SUMS.txt
+          gh release create v1.1.1 Scribe-1.1.1-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Scribe 1.1.1 for Windows" --notes "Windows 11 x64. Black default theme, 11 original artworks, updated recording controls and adjustable motion. Includes the speech and translation models and desktop runtime. Unsigned installer. Word timing, GPU refinement and speaker labels require optional local models. See docs/Studio.md for setup."
+

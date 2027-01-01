@@ -12,7 +12,16 @@ public partial class MainWindow
 {
     sealed class ViewPrefs
     {
-        public string Theme { get; set; } = "System";
+        public string Theme { get; set; } = "Dark";
+        public int Scene { get; set; } = 9;
+        public int Fps { get; set; } = 30;
+        public double Density { get; set; } = .65;
+        public double Glow { get; set; } = .25;
+        public double Scanlines { get; set; } = .16;
+        public double ReadingSize { get; set; } = 17;
+        public bool MonoReading { get; set; }
+        public bool Sounds { get; set; }
+        public double Volume { get; set; } = .25;
         public bool GlobalKeys
         {
             get; set;
@@ -31,7 +40,7 @@ public partial class MainWindow
     bool compactMode;
     HwndSource? studioSource;
     readonly List<int> studioKeys = new();
-    const string StyleKey = @"Software\Scribe\Studio";
+    const string StyleKey = @"Software\Scribe\Arcade";
     static readonly string[] StudioColors = { "Paper", "Ink", "Muted", "Edge", "Hover", "Selection", "Link", "HighlightBrush", "StarBrush", "Accent" };
 
     void StudioInit()
@@ -39,7 +48,7 @@ public partial class MainWindow
         // Keep appearance separate from the session store. Tests use a temporary store.
         if (root != Library.Root)
         {
-            viewPrefs.Theme = "Light";
+            viewPrefs.Theme = "Dark";
             ApplyStudioTheme();
             return;
         }
@@ -51,7 +60,9 @@ public partial class MainWindow
         }
         catch (Exception) { viewPrefs = new(); }
         if (viewPrefs.Theme is not ("Dark" or "Light" or "System"))
-            viewPrefs.Theme = "System";
+            viewPrefs.Theme = "Dark";
+        viewPrefs.Fps = viewPrefs.Fps is 15 or 30 or 60 ? viewPrefs.Fps : 30;
+        viewPrefs.Motion = (viewPrefs.Motion ?? new AngelMotion()) with { Fps = viewPrefs.Fps };
         Backdrop.Visibility = ShowIf(viewPrefs.ShowAngel);
         viewPrefs.Alpha = Math.Clamp(viewPrefs.Alpha, .15, 1);
         viewPrefs.Size = Math.Clamp(viewPrefs.Size, 16, 48);
@@ -103,9 +114,13 @@ public partial class MainWindow
         }
         ApplyPalette(dark);
         Resources["AngelMotion"] = viewPrefs.Motion ?? new AngelMotion();
+        ApplyArcade();
         Resources["SelectedArtwork"] = ArtCatalog.Normalize(viewPrefs.Artwork);
         if (!Busy)
-            Record.Background = (Brush)Resources["Accent"];
+        {
+            Record.Background = (Brush)Resources["Pale"];
+            Record.Foreground = (Brush)Resources["PaleText"];
+        }
         if (studioSource != null)
         {
             int mode = dark ? 1 : 0;
@@ -140,7 +155,7 @@ public partial class MainWindow
                 Background = (Brush)Resources["Paper"],
                 BorderBrush = (Brush)Resources["Edge"],
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(1),
                 Padding = new Thickness(12),
                 Child = panel
             }
@@ -172,6 +187,7 @@ public partial class MainWindow
             }
         };
         panel.Children.Add(themes);
+        Command("Arcade display...", DisplayOptions);
         Command("Customize colors...", () => ColorEditor().ShowDialog());
         Command("ASCII artwork gallery...", () => ArtworkGallery().ShowDialog());
         Command("Artwork animation...", () => AnimationEditor().ShowDialog());

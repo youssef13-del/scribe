@@ -77,6 +77,13 @@ public partial class MainWindow : Window
         AddHandler(Button.PreviewMouseDownEvent, new MouseButtonEventHandler(PressMotion), true);
 
         StudioInit();
+        Loaded += (_,_) => ArcadePlayback();
+        IsVisibleChanged += (_,_) => ArcadePlayback();
+        StateChanged += (_,_) => ArcadePlayback();
+        Closed += (_,_) => arcadeClock.Stop();
+        AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>{
+            if (args.OriginalSource is Button b && b!=Record && b!=Pause && b!=Export) SoundCue(false);
+        }),true);
         SetupLanguages();
         LoadSession(new Session());
         if (damaged > 0)
@@ -162,7 +169,7 @@ public partial class MainWindow : Window
             var h = job == null ? 3 : 3 + levels[levels.Length - n + i] * 50;
             if (i == Wave.Children.Count)
             {
-                var rect = new System.Windows.Shapes.Rectangle { RadiusX = 2, RadiusY = 2, Width = 3, Fill = (Brush)Resources["Accent"] };
+                var rect = new System.Windows.Shapes.Rectangle { RadiusX = 0, RadiusY = 0, Width = 4, Fill = (Brush)Resources["Link"] };
                 Canvas.SetLeft(rect, i * 6);
                 Wave.Children.Add(rect);
             }
@@ -260,6 +267,7 @@ public partial class MainWindow : Window
     }
     void RefreshControls()
     {
+        ArcadePlayback();
         Watermark.Visibility = ShowIf(viewPrefs.ShowAngel && Saved && !Busy);
         LiveAngelBox.Visibility = ShowIf(viewPrefs.ShowAngel && job != null);
         if (job == null) LiveAngel.SetAudio(0);
@@ -279,8 +287,10 @@ public partial class MainWindow : Window
         Pause.Visibility = ShowIf(job != null);
         Pause.IsEnabled = job != null && !job.Stopped;
         Pause.Content = job?.Paused == true ? "Resume" : "Pause";
-        Record.Content = setup != null ? "Cancel" : job != null ? (job.Stopped ? "Cancel pending" : "■   Stop & save") : Saved ? "＋   New session" : Engine.Ready ? "●   Record" : "Check installation";
-        Record.Background = Busy ? Brushes.Firebrick : (Brush)Resources["Accent"];
+        Record.Content = setup != null ? "Cancel" : job != null ? (job.Stopped ? "Cancel pending" : "■   Stop & save") : Saved ? "＋   New session" : Engine.Ready ? "●  Record" : "Check installation";
+        Wave.Margin = job == null ? new Thickness(0) : new Thickness(28,0,28,0);
+        Record.Background = Busy ? Brushes.Firebrick : (Brush)Resources["Pale"];
+        Record.Foreground = Busy ? Brushes.White : (Brush)Resources["PaleText"];
         State.Text = setup != null ? "Preparing…" : Saved ? (current.Complete ? "Saved" : "Partial session") : "Ready";
         Import.IsEnabled = !Busy && Engine.Ready;
         if (!Saved && !Busy && !Engine.Ready)

@@ -400,6 +400,7 @@ internal static class Tests
                 png.Save(file);
                 Check(file.Length > 12000, "render " + filename);
             }
+            Check(win.Resources["Paper"].ToString()=="#FF000000" && win.Resources["Stage"].ToString()=="#FF000000" && win.ArcadeSky.Mode==9,"black studio defaults");
             Render("studio", 1164, 761);
             Render("compact", 1004, 650);
             Check(win.FileAction.ActualWidth>100 && win.Record.ActualWidth>=140,"compact studio controls fit");
@@ -417,7 +418,7 @@ internal static class Tests
             mini.Close();
             var gallery = win.ArtworkGallery();
             var artList = ((System.Windows.Controls.DockPanel)gallery.Content).Children.OfType<System.Windows.Controls.ListBox>().Single();
-            Check(artList.Items.Count == 11 && ArtCatalog.Normalize("unknown") == "angel" && ArtCatalog.Normalize("cathedral") == "kitsune" && !ArtCatalog.Items.Any(x=>x.Id=="cathedral"),"gallery contains eleven artworks and migrates retired cathedral selection");
+            Check(artList.Items.Count == 11 && ArtCatalog.Normalize("unknown") == "angel" && ArtCatalog.Normalize("cathedral") == "kitsune" && !ArtCatalog.Items.Any(x=>x.Id=="cathedral"),"gallery contains 11 artworks and migrates retired cathedral selection");
             Render("gallery", 840, 650, gallery);
             for (int i=0;i<ArtCatalog.Items.Length;i++)
             {

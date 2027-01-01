@@ -10,7 +10,7 @@ namespace Scribe;
 
 public sealed record AngelMotion(bool Enabled = true, bool Wings = true, bool Floating = true,
     bool Hair = true, bool Halo = true, bool Particles = true, bool Audio = true,
-    bool Shimmer = true, double Speed = 1, double Intensity = .8)
+    bool Shimmer = true, double Speed = 1, double Intensity = .8, int Fps = 30)
 {
     internal double Rate => double.IsFinite(Speed) ? Math.Clamp(Speed,.25,2) : 1;
     internal double Strength => double.IsFinite(Intensity) ? Math.Clamp(Intensity,0,1) : .8;
@@ -151,7 +151,7 @@ public sealed partial class AngelArt : Viewbox
             Motion.Enabled && Motion.Strength > 0 && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
         if (run)
         {
-            timer.Interval = TimeSpan.FromMilliseconds(ActualWidth < 160 ? 67 : 42);
+            timer.Interval = TimeSpan.FromSeconds(1d / (ActualWidth < 160 ? 15 : Math.Clamp(Motion.Fps,15,60)));
             if (!timer.IsEnabled) { clock.Restart(); timer.Start(); }
         }
         else
@@ -172,7 +172,7 @@ public sealed partial class AngelArt : Viewbox
         double pulse = m.Audio ? envelope : 0;
         var id = ArtId;
         bool winged = id is "angel" or "moth" or "raven";
-        double range = id=="angel" ? 5 : id=="moth" ? 7 : id=="raven" ? 5 : 0;
+        double range = id is "angel" ? 5 : id=="moth" ? 7 : id=="raven" ? 5 : 0;
         double wing = m.Wings ? a*(Math.Sin(t*1.7)*range + (range>0 ? pulse*7 : 0)) : m.Audio && range>0 ? a*pulse*7 : 0;
         leftWing.Angle = wing;
         rightWing.Angle = -wing;
@@ -180,7 +180,7 @@ public sealed partial class AngelArt : Viewbox
         breath.ScaleY = 1 + (m.Floating ? Math.Sin(t*1.8)*.012*a : 0) + (!winged && m.Audio ? pulse*.035*a : 0);
         breath.ScaleX = 1 + (m.Floating ? Math.Sin(t*1.8)*.006*a : 0) + (!winged && m.Audio ? pulse*.035*a : 0);
         hair.AngleX = m.Hair ? Math.Sin(t*1.65-.4)*(id is "jelly" or "angel" or "raven" ? 3.5 : 1.2)*a : 0;
-        halo.ScaleX = halo.ScaleY = 1+(m.Halo ? Math.Sin(t*2)*.075*a : 0);
+        halo.ScaleX = halo.ScaleY = 1+(m.Halo ? (Math.Sin(t*2)*.075+pulse*.09)*a : 0);
         plates[4].Opacity = 1-(m.Halo ? (.5+.5*Math.Sin(t*2))*.25*a : 0);
         for (int i = 0; i < 4; i++)
             plates[i].Opacity = 1-(m.Shimmer ? (.5+.5*Math.Sin(t*1.5-i*.85))*.19*a : 0);

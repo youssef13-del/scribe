@@ -1,16 +1,14 @@
-<img src="brand/Scribe.svg" width="64" height="64" alt="Scribe">
-
 # Scribe for Windows
 
-**Scribe 1.1.0** • See [Studio features and verification](docs/Studio.md) for meeting capture, automation, optional word alignment, speaker labels and system requirements.
+[Download the offline installer](https://github.com/youssef13-del/scribe/releases/latest) · [Studio guide](docs/Studio.md) · [Build from source](#build-from-source)
 
-Turn a meeting, a lecture or a video into a searchable, timestamped transcript. Scribe can listen to your microphone, computer audio or both as you work, or transcribe a queue of local files. Review the text alongside the audio and export a document or subtitles.
+Record meetings and turn audio or video files into searchable transcripts. Review a phrase alongside the recording, edit subtitles, and export your work. Speech recognition and translation run on your PC.
 
-**Windows 11 x64** · **14 languages** · **Offline after installation** · **CPU by default**
+**Windows 11 x64** · **14 speech languages** · **Offline after installation**
 
-[Install Scribe](#install-scribe) · [First transcript](#first-transcript) · [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting) · [Build from source](#build-from-source)
+## Appearance
 
-![Scribe studio with the animated ASCII angel and recording controls](brand/studio.png)
+Scribe starts with a black background and monochrome controls. Existing color choices are preserved. Choose **View → Customize colors → Black** to switch an existing setup. **View → Arcade display** controls the background, animation frame rate, transcript size and optional sounds.
 
 ## Features
 
@@ -19,9 +17,9 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 - Timestamped phrase replay, editable transcripts, search, bilingual exports and subtitle formats.
 - Automatic speech-language detection or manual selection; optional offline translation to 100 target languages.
 - A configurable compact recorder opens when minimizing the studio. It stays visible with live captions, recording controls, audio activity and the selected artwork. Disable automatic mini mode in the View menu.
-- Eleven original ASCII artworks with subject-specific movement, customizable palettes and motion controls. Motion respects system animation preferences.
+- 11 ASCII artworks with subject-specific movement, customizable palettes and motion controls. Motion respects system animation preferences.
 
-## Animated ASCII gallery
+## Artwork and motion
 
 | Artwork | Motion |
 | --- | --- |
@@ -39,10 +37,10 @@ Turn a meeting, a lecture or a video into a searchable, timestamped transcript. 
 
 Use **View > ASCII artwork gallery** to select a design. Set colors and intensity, adjust animation speed, or turn motion off entirely.
 
-![ASCII artwork gallery](brand/gallery.png)
+
 
 <details>
-<summary>See the library and compact recorder</summary>
+<summary>Library and compact recorder in the previous theme</summary>
 
 ![Library search, filters and session preview](brand/library.png)
 
@@ -52,7 +50,7 @@ Use **View > ASCII artwork gallery** to select a design. Set colors and intensit
 
 ## Install Scribe
 
-1. From [GitHub releases](https://github.com/youssef13-del/scribe/releases/latest), obtain the `Scribe-1.1.0-Offline-Setup.exe` installer.
+1. Download the **Offline-Setup.exe** asset from the [latest release](https://github.com/youssef13-del/scribe/releases/latest). The source archives are for developers.
 2. Run the installer and choose **Install and open**. Scribe installs for your Windows account in `%LOCALAPPDATA%\Programs\Scribe`.
 3. Choose **Computer audio** or **Microphone**. You can disconnect from the internet before the first launch.
 
@@ -123,7 +121,7 @@ Use Windows x64 with the .NET 10 x64 SDK, Windows PowerShell and .NET Framework 
 .\build_desktop_app.bat
 ```
 
-The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1.0-Offline-Setup.exe`.
+The first build downloads pinned dependencies and verifies their SHA-256 hashes. Verified assets in `nano-engine` can be reused. [Release.ps1](Release.ps1) extracts the packaged app into an isolated directory and runs the application checks, including local model inference. A successful build produces `dist\Scribe-1.1.1-Offline-Setup.exe`.
 
 To test file import and paced playback, point `SCRIBE_TEST_WAV` to a short local speech sample before building.
 

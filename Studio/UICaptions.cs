@@ -13,14 +13,14 @@ public partial class MainWindow
     internal sealed class CaptionSurface : Window
     {
         readonly MainWindow studio;
-        readonly Border panel = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10) };
+        readonly Border panel = new() { CornerRadius = new CornerRadius(1), Padding = new Thickness(14, 10, 14, 10) };
         readonly TextBlock words = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(5, 3, 5, 5) };
         readonly TextBlock translatedWords = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, Margin = new Thickness(5,4,5,8), Visibility=Visibility.Collapsed };
         readonly TextBlock translationLabel = new() { Foreground=Brushes.LightGray, FontSize=12, Margin=new Thickness(5,4,5,0), Visibility=Visibility.Collapsed };
         readonly TextBlock time = new() { FontFamily = new FontFamily("Consolas"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White, Margin = new Thickness(5, 0, 8, 0) };
         readonly ScrollViewer view = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         readonly AngelArt miniArt = new() { Width=108, Margin=new Thickness(4),Visibility=Visibility.Collapsed };
-        readonly Border artBox = new() { CornerRadius=new CornerRadius(5), Margin=new Thickness(7,0,0,0), Visibility=Visibility.Collapsed };
+        readonly Border artBox = new() { CornerRadius=new CornerRadius(1), Margin=new Thickness(7,0,0,0), Visibility=Visibility.Collapsed };
         bool mini;
         internal bool IsMini => mini;
         internal Visibility MiniArtworkVisibility => miniArt.Visibility;
@@ -76,9 +76,10 @@ public partial class MainWindow
                     ToolTip = hint,
                     FontSize = 12,
                     Foreground = Brushes.White,
-                    Background = new SolidColorBrush(Color.FromArgb(200, 48, 65, 94)),
+                    Background = (Brush)owner.Resources["RailField"],
+                    FontFamily = new FontFamily("Consolas"),
                     Padding = new Thickness(8, 4, 8, 4),
-                    BorderBrush = Brushes.Transparent,
+                    BorderBrush = (Brush)owner.Resources["RailEdge"],
                     Margin = new Thickness(2, 0, 2, 0),
                     Style = (Style)owner.FindResource(typeof(Button))
                 };
@@ -126,6 +127,11 @@ public partial class MainWindow
                 try
                 {
                     DragMove();
+                    var bounds=SystemParameters.WorkArea;
+                    if (Math.Abs(Left-bounds.Left)<16) Left=bounds.Left;
+                    if (Math.Abs(Top-bounds.Top)<16) Top=bounds.Top;
+                    if (Math.Abs(Left+Width-bounds.Right)<16) Left=bounds.Right-Width;
+                    if (Math.Abs(Top+Height-bounds.Bottom)<16) Top=bounds.Bottom-Height;
                 }
                 catch (InvalidOperationException) { }
             };

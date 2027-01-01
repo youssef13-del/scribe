@@ -12,9 +12,9 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
-[assembly: AssemblyInformationalVersion("1.1.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyInformationalVersion("1.1.1")]
 [assembly: AssemblyProduct("Scribe")]
 [assembly: AssemblyCompany("Scribe")]
 [assembly: AssemblyTitle("Scribe Setup")]
@@ -183,7 +183,7 @@ static class Setup
         using (var output = File.Create(Path.Combine(dir, "Uninstall.exe"))) source.CopyTo(output);
         if (!File.Exists(Path.Combine(dir, "Scribe.exe")) || !File.Exists(Path.Combine(dir, "Scribe.dll")))
             throw new InvalidDataException("The application package is incomplete.");
-        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.1.0");
+        File.WriteAllText(Path.Combine(dir, Marker), "Scribe 1.1.1");
     }
     static void Register()
     {
@@ -239,7 +239,7 @@ static class Setup
         using (var key = Registry.CurrentUser.CreateSubKey(Key))
         {
             key.SetValue("DisplayName","Scribe");
-            key.SetValue("DisplayVersion","1.1.0");
+            key.SetValue("DisplayVersion","1.1.1");
             key.SetValue("DisplayIcon",Target);
             key.SetValue("InstallLocation",Root);
             key.SetValue("UninstallString","\"" + Path.Combine(Root,"Uninstall.exe") + "\"");
@@ -325,22 +325,23 @@ static class Setup
             if (!first) { MessageBox.Show("Setup is already running.","Scribe"); return 1; }
             var form = new Form { Text="Scribe Setup", StartPosition=FormStartPosition.CenterScreen,
                 Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath), FormBorderStyle=FormBorderStyle.FixedDialog,
-                MaximizeBox=false, MinimizeBox=false, BackColor=Color.White, AutoScaleMode=AutoScaleMode.Dpi,
+                MaximizeBox=false, MinimizeBox=false, BackColor=Color.Black, AutoScaleMode=AutoScaleMode.Dpi,
                 AutoScaleDimensions=new SizeF(96,96), ClientSize=new Size(530,352) };
-            var ink=Color.FromArgb(18,28,48);
-            var periwinkle=Color.FromArgb(170,183,255);
-            var header = new Panel { Location=new Point(0,0), Size=new Size(530,90), BackColor=ink };
+            var ink=Color.White;
+            var muted=Color.Silver;
+            var header = new Panel { Location=new Point(0,0), Size=new Size(530,90), BackColor=Color.FromArgb(14,14,14) };
             header.Controls.Add(new PictureBox { Image=new Icon(form.Icon,48,48).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(25,21,48,48) });
             header.Controls.Add(new Label { Text="Scribe", Font=new Font("Segoe UI",20,FontStyle.Bold),ForeColor=Color.White,Bounds=new Rectangle(86,22,280,52) });
-            header.Controls.Add(new Label { Text="1.1.0   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=periwinkle,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
+            header.Controls.Add(new Label { Text="1.1.1   /   Windows x64",TextAlign=ContentAlignment.MiddleRight,ForeColor=muted,Font=new Font("Segoe UI",10), Bounds=new Rectangle(303,25,200,40) });
             var title=new Label { Text="Install Scribe for this account",Font=new Font("Segoe UI",14,FontStyle.Bold),ForeColor=ink,Bounds=new Rectangle(24,111,485,35) };
-            var detail = new Label {Text="Offline transcription and translation are included. Existing sessions stay on this PC.", ForeColor=Color.FromArgb(67,87,96),Font=new Font("Segoe UI",10.5f),Bounds=new Rectangle(25,153,480,64)};
+            var detail = new Label {Text="Offline transcription and translation are included. Existing sessions stay on this PC.", ForeColor=muted,Font=new Font("Segoe UI",10.5f),Bounds=new Rectangle(25,153,480,64)};
             var path = new Label { Text=Root, AutoEllipsis=true, ForeColor=ink,Font=new Font("Segoe UI",9),Bounds=new Rectangle(26,221,480,29) };
             var progress = new ProgressBar { Style=ProgressBarStyle.Marquee,Visible=false,Bounds=new Rectangle(27,256,475,6) };
-            var go = new Button {Text="Install and open", Font=new Font("Segoe UI",10,FontStyle.Bold),BackColor=Color.FromArgb(32,87,201),ForeColor=Color.White, FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(328,282,175,45)};
+            var go = new Button {Text="Install and open", Font=new Font("Segoe UI",10,FontStyle.Bold),BackColor=Color.White,ForeColor=Color.Black, FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(328,282,175,45)};
             go.FlatAppearance.BorderSize=0;
             var cancel = new Button {Text="Cancel",Font=new Font("Segoe UI",10),ForeColor=ink,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(211,282,105,45), DialogResult=DialogResult.Cancel};
             cancel.FlatAppearance.BorderSize=0;
+            cancel.FlatAppearance.MouseOverBackColor=Color.FromArgb(40,40,40);
             form.Controls.AddRange(new Control[]{header,title,detail,path,progress,go,cancel});
             form.AcceptButton=go;form.CancelButton=cancel;
             form.FormClosing += (s,e)=>{if(!go.Enabled)e.Cancel=true;};

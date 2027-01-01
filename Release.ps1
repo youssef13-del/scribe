@@ -19,5 +19,5 @@ if ($p.ExitCode) {
     throw "Application checks failed with exit code $($p.ExitCode)."
 }
 if (!(Select-String -LiteralPath "$checks\tests.log" -SimpleMatch 'PASS local model inference')) {throw 'Model initialization did not complete.'}
-Copy-Item .\dist\ScribeSetup.exe .\dist\Scribe-1.1.0-Offline-Setup.exe
-Write-Host 'Verified installer in dist\Scribe-1.1.0-Offline-Setup.exe'
+Copy-Item .\dist\ScribeSetup.exe .\dist\Scribe-1.1.1-Offline-Setup.exe
+Write-Host 'Verified installer in dist\Scribe-1.1.1-Offline-Setup.exe'

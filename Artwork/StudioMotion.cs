@@ -30,6 +30,7 @@ public partial class MainWindow
             art.Motion=next;
             viewPrefs.Motion=next;
             Resources["AngelMotion"]=next;
+            ArcadePlayback();
         }
         void Toggle(string label, Func<AngelMotion,bool> read, Func<AngelMotion,bool,AngelMotion> change)
         {
@@ -41,7 +42,7 @@ public partial class MainWindow
             panel.Children.Add(box);
         }
         Toggle("Enable animation",m=>m.Enabled,(m,b)=>m with { Enabled=b });
-        string primary = ArtCatalog.Normalize(viewPrefs.Artwork) switch { "eye"=>"Blinking", "koi"=>"Circling swim", "jelly"=>"Bell contractions", "rose"=>"Rose sway", "kitsune"=>"Mask sway", "serpent"=>"Serpent sway", "hourglass"=>"Primary motion", "eclipse"=>"Primary motion", _=>"Wing flapping" };
+        string primary = ArtCatalog.Normalize(viewPrefs.Artwork) switch { "eye"=>"Blinking", "koi"=>"Circling swim", "jelly"=>"Bell contractions", "rose"=>"Rose sway", "kitsune"=>"Mask sway", "serpent"=>"Serpent sway", "hourglass"=>"Primary motion", "eclipse"=>"Primary motion", "angel" or "raven" or "moth"=>"Wing flapping", _=>"Primary motion" };
         Toggle(primary,m=>m.Wings,(m,b)=>m with { Wings=b });
         Toggle("Floating and breathing",m=>m.Floating,(m,b)=>m with { Floating=b });
         Toggle(ArtCatalog.Normalize(viewPrefs.Artwork)=="hourglass" ? "Falling sand" : "Flowing details",m=>m.Hair,(m,b)=>m with { Hair=b });
@@ -72,7 +73,7 @@ public partial class MainWindow
         panel.Children.Add(hint);
         var actions=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right };
         var reset=new Button { Content="Reset" };
-        reset.Click+=(_,_)=>{Apply(new());syncing=true;foreach(var update in sync)update();syncing=false;};
+        reset.Click+=(_,_)=>{Apply(new(Fps:viewPrefs.Fps));syncing=true;foreach(var update in sync)update();syncing=false;};
         var cancel=new Button { Content="Cancel", IsCancel=true, Margin=new Thickness(8,0,8,0) };
         var save=new Button { Content="Save", IsDefault=true, Background=(Brush)Resources["Accent"], Foreground=Brushes.White };
         save.Click+=(_,_)=>{saved=true;SaveViewPrefs();dialog.DialogResult=true;};

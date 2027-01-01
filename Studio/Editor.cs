@@ -105,10 +105,10 @@ public partial class MainWindow
         TranscriptTools.Visibility = ShowIf(filtered || current.Lines.Count > 0);
         Count.Visibility = ShowIf(current.Lines.Count > 0);
         Edit.Visibility = ShowIf(current.Lines.Count > 0);
-        EmptyTitle.Text = filtered ? "No matching lines" : job != null ? (importing ? "Transcribing file" : "Listening for speech") : Saved ? "No speech detected" : "Drop a recording here";
+        EmptyTitle.Text = filtered ? "No matching lines" : job != null ? (importing ? "Transcribing file" : "Listening for speech") : Saved ? "No speech detected" : Engine.Ready ? "Ready to record" : "Setup incomplete";
         EmptyHint.Text = filtered ? "Try another search or turn off the star filter." : job != null ? "Waiting for the first phrase." :
             Saved ? "Check your audio source and recording level." : Engine.Ready ?
-            "Or choose an audio source and press Record." : "Reinstall Scribe to restore local transcription.";
+            "You can also drop a file here." : "Reinstall Scribe to restore local transcription.";
         Export.IsEnabled = Saved;
         Edit.IsEnabled = Lines.SelectedItem != null;
         Copy.IsEnabled = visible.Count > 0;
@@ -212,6 +212,7 @@ public partial class MainWindow
                 Library.Write(path, format == "paragraphs" ? EditorDocuments.Paragraphs(current.Lines) : current.Export(format));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { Warn("Export failed. " + ex.Message); return; }
+        SoundCue(true);
         Status.Text = "Exported to " + path;
     }
     void EditClick(object sender, RoutedEventArgs e) => EditSelected();
