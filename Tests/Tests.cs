@@ -8,6 +8,7 @@ internal static class Tests
 {
     public static int Run(string dest)
     {
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         Directory.CreateDirectory(dest);
         using var log = new StreamWriter(Path.Combine(dest, "tests.log")) { AutoFlush = true };
         void Check(bool condition, string msg)

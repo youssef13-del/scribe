@@ -12,7 +12,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;engine/**;vibe-engine/**;nano-engine/**;translator-engine/**;Installer/**</DefaultItemExcludes>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Scribe.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Scribe</Product>
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

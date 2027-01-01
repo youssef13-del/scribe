@@ -246,8 +246,7 @@ public partial class MainWindow : Window
         if (replay)
         {
             Timeline.Maximum = Math.Max(1, s.Duration);
-            player.Open(new Uri(s.AudioPath));
-            SetSpeed();
+            // Open the device only when playback is requested.
         }
         loading = false;
         RefreshHistory();

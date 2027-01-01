@@ -135,6 +135,7 @@ public partial class MainWindow
             if(grid.SelectedItem is not Subtitle r || r.Start<0 || r.End<=r.Start) return;
             StopPhrase();
             Timeline.Value=r.Start;
+            EnsurePlayback();
             player.Position=TimeSpan.FromMilliseconds(r.Start);
             phraseEnd=Math.Min(r.End,Timeline.Maximum);
             player.Play();

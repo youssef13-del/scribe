@@ -13,7 +13,11 @@ if ($p.ExitCode) {throw 'Installer extraction failed.'}
 if($env:SCRIBE_TEST_WAV){Copy-Item -LiteralPath $env:SCRIBE_TEST_WAV -Destination "$checks\test-speech.wav"}
 $p=Start-Process "$app\Scribe.exe" -ArgumentList ('--self-test "'+$checks+'"') -WindowStyle Hidden -Wait -PassThru
 Get-Content "$checks\tests.log"
-if ($p.ExitCode) {throw 'Application checks failed.'}
+if ($p.ExitCode) {
+    Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$p.StartTime} -ErrorAction SilentlyContinue |
+        Where-Object {$_.Message -match 'Scribe.exe'} | Select-Object -First 3 -ExpandProperty Message
+    throw "Application checks failed with exit code $($p.ExitCode)."
+}
 if (!(Select-String -LiteralPath "$checks\tests.log" -SimpleMatch 'PASS local model inference')) {throw 'Model initialization did not complete.'}
-Copy-Item .\dist\ScribeSetup.exe .\dist\Scribe-1.0.0-Offline-Setup.exe
-Write-Host 'Verified installer in dist\Scribe-1.0.0-Offline-Setup.exe'
+Copy-Item .\dist\ScribeSetup.exe .\dist\Scribe-1.1.0-Offline-Setup.exe
+Write-Host 'Verified installer in dist\Scribe-1.1.0-Offline-Setup.exe'
