@@ -6,6 +6,8 @@ Record meetings and turn audio or video files into searchable transcripts. Revie
 
 **Windows 11 x64** · **14 speech languages** · **Offline after installation**
 
+![Scribe recording studio with the default black theme](brand/studio.png)
+
 ## Appearance
 
 Scribe starts with a black background and monochrome controls. Existing color choices are preserved. Choose **View → Customize colors → Black** to switch an existing setup. **View → Arcade display** controls the background, animation frame rate, transcript size and optional sounds.
@@ -20,6 +22,8 @@ Scribe starts with a black background and monochrome controls. Existing color ch
 - 11 ASCII artworks with subject-specific movement, customizable palettes and motion controls. Motion respects system animation preferences.
 
 ## Artwork and motion
+
+![The original ASCII artwork gallery](brand/gallery.png)
 
 | Artwork | Motion |
 | --- | --- |
@@ -40,7 +44,7 @@ Use **View > ASCII artwork gallery** to select a design. Set colors and intensit
 
 
 <details>
-<summary>Library and compact recorder in the previous theme</summary>
+<summary>Library and compact recorder</summary>
 
 ![Library search, filters and session preview](brand/library.png)
 

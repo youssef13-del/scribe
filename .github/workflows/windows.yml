@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main, scribe-1.1.1]
+    branches: [main]
     paths-ignore: ['**/*.md', 'brand/**']
 concurrency:
   group: windows-${{ github.ref }}
@@ -28,6 +28,7 @@ jobs:
           name: Scribe-Windows-installer
           path: dist/Scribe-1.1.1-Offline-Setup.exe
           compression-level: 0
+          retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -57,4 +58,23 @@ jobs:
           if gh release view v1.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
           sha256sum Scribe-1.1.1-Offline-Setup.exe > SHA256SUMS.txt
           gh release create v1.1.1 Scribe-1.1.1-Offline-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Scribe 1.1.1 for Windows" --notes "Windows 11 x64. Black default theme, 11 original artworks, updated recording controls and adjustable motion. Includes the speech and translation models and desktop runtime. Unsigned installer. Word timing, GPU refinement and speaker labels require optional local models. See docs/Studio.md for setup."
-
+          expected="sha256:$(cut -d " " -f1 SHA256SUMS.txt)"
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.1.1" --jq ' .assets[] | select(.name=="Scribe-1.1.1-Offline-Setup.exe") | .digest')
+          test "$expected" = "$actual"
+          # Retire only the two superseded binaries after verifying the new download.
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/releases/assets/977043713 --jq .digest)" == "sha256:45b916cbbe6c69298a88c86f91385d74914e3c73abcbd0427976e11dd834ef28" ]]; then
+            gh api --method DELETE repos/$GITHUB_REPOSITORY/releases/assets/977043713
+          fi
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/releases/assets/983644503 --jq .digest)" == "sha256:9027255c4c34dfec29840789fee5bed0f7693c8ecd256abe3d868a1b11917fa0" ]]; then
+            gh api --method DELETE repos/$GITHUB_REPOSITORY/releases/assets/983644503
+          fi
+          # These exact heads are already included or squash-merged into main.
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/release-1.0.0 --jq .object.sha)" == "b79c00cbf21644e698a88c4ded998e402539d563" ]]; then
+            gh api --method DELETE repos/$GITHUB_REPOSITORY/git/refs/heads/release-1.0.0
+          fi
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/scribe-1.1.1 --jq .object.sha)" == "b2c9af72db2411ff8ab314d19f9674f48447cadb" ]]; then
+            gh api --method DELETE repos/$GITHUB_REPOSITORY/git/refs/heads/scribe-1.1.1
+          fi
+          if [[ "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/scribe-studio-build --jq .object.sha)" == "372b06012f3dbd304b27759705c0a1a50cfe1943" ]]; then
+            gh api --method DELETE repos/$GITHUB_REPOSITORY/git/refs/heads/scribe-studio-build
+          fi
