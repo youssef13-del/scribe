@@ -1,3 +1,4 @@
+using System.Windows;
 namespace Scribe;
 public partial class MainWindow
 {
